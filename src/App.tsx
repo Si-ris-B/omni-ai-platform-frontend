@@ -47,6 +47,7 @@ const LoginPage = React.lazy(() => import('./pages/login/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/register/RegisterPage'));
 const ResetPassword = React.lazy(() => import('./pages/reset-password/ResetPassword'));
 const VerifyCode = React.lazy(() => import('./pages/verify-code/VerifyCode'));
+const UploadsPage = React.lazy(() => import('./pages/MediaHub/MediaHub'));
 
 const router = createBrowserRouter([
   {
@@ -102,6 +103,10 @@ const router = createBrowserRouter([
       {
         path: routes.blogEditPost,
         element: <EditPostBlogPage />,
+      },
+      {
+        path: routes.uploads,
+        element: <UploadsPage />,
       },
       {
         path: routes.themeColors,

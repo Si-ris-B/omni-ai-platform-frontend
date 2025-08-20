@@ -84,6 +84,10 @@ export function Navigation() {
             path: routes.blogCreatePost,
             label: 'Create',
           },
+          {
+            path: routes.uploads,
+            label: 'Uploads',
+          },
         ],
       },
       {

@@ -17,6 +17,7 @@ export const routes = {
   blogCreatePost: `${blogPrefix}/create`,
   blogEditPost: `${blogPrefix}/edit`,
   blogPost: `${blogPrefix}/post`,
+  uploads: `${blogPrefix}/uploads`,
   themeTypography: `${themePrefix}/typography`,
   themeColors: `${themePrefix}/colors`,
   componentsButton: `${componentPrefix}/button`,
@@ -34,4 +35,5 @@ export const routes = {
   register: '/register',
   resetPassword: '/reset-password',
   verifyCode: '/verify-code',
+
 };

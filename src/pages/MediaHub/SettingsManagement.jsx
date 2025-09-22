@@ -22,7 +22,14 @@ import {
   styled,
   Paper,
   Stack,
-  alpha
+  alpha,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
+  Select,
+  MenuItem,
+  InputLabel,
+  FormControl
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
@@ -37,9 +44,12 @@ import {
   NetworkCheck as NetworkIcon,
   Link as LinkIcon,
   PlayArrow as PlayIcon,
-  Stop as StopIcon
+  Stop as StopIcon,
+  ExpandMore as ExpandMoreIcon,
+  Mic as MicIcon,
+  Hearing as HearingIcon
 } from '@mui/icons-material';
-import containerService from '../../services/containerService.js';
+import containerService from '../../services/containerService'; // Fixed import
 
 // Styled components
 const StatisticCard = styled(Paper)(({ theme }) => ({
@@ -245,8 +255,8 @@ const ServerCard = ({ server, onToggle, loading = false, error = false }) => {
   );
 };
 
-// Whisper Model Info Component
-const WhisperModelInfo = () => {
+// Whisper Model Settings Component
+const WhisperModelSettings = ({ service }) => {
   const [modelInfo, setModelInfo] = useState(null);
   const [isModelLoaded, setIsModelLoaded] = useState(false);
 
@@ -261,7 +271,7 @@ const WhisperModelInfo = () => {
       num_workers: 6,
     };
     setModelInfo(mockData);
-  }, []);
+  }, [service]);
 
   const handleToggleLoad = (event) => {
     setIsModelLoaded(event.target.checked);
@@ -280,14 +290,18 @@ const WhisperModelInfo = () => {
   }
 
   return (
-    <Card variant="outlined" sx={{ boxShadow: 2, borderRadius: 2 }}>
-      <CardContent>
+    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <HearingIcon sx={{ mr: 1, color: 'primary.main' }} />
+          <Typography variant="h6">Whisper Model Configuration</Typography>
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
-          <SectionTitle variant="h6">
-            <SettingsIcon />
-            Whisper Model Configuration
-          </SectionTitle>
-
           <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Chip
               icon={isModelLoaded ? <CheckCircleIcon /> : <PowerSettingsNewIcon />}
@@ -377,22 +391,208 @@ const WhisperModelInfo = () => {
             />
           </Grid>
         </Grid>
-      </CardContent>
-    </Card>
+      </AccordionDetails>
+    </Accordion>
   );
 };
 
-// Advanced Settings Component
-const AdvancedSettings = () => {
+// Parakeet Model Settings Component
+const ParakeetModelSettings = ({ service }) => {
+  const [modelInfo, setModelInfo] = useState(null);
+
+  useEffect(() => {
+    // Mock data initialization
+    const mockData = {
+      model_name: "parakeet_en_small",
+      device: "cuda",
+      precision: "fp16",
+      max_batch_size: 8,
+    };
+    setModelInfo(mockData);
+  }, [service]);
+
+  if (!modelInfo) {
+    return (
+      <Box sx={{ textAlign: 'center', p: 3 }}>
+        <LinearProgress />
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          Loading model information...
+        </Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <MicIcon sx={{ mr: 1, color: 'primary.main' }} />
+          <Typography variant="h6">Parakeet Model Configuration</Typography>
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Model Name"
+              value={modelInfo.model_name}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Device"
+              value={modelInfo.device}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Precision"
+              value={modelInfo.precision}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Max Batch Size"
+              value={modelInfo.max_batch_size}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+        </Grid>
+      </AccordionDetails>
+    </Accordion>
+  );
+};
+
+// Voxtral Model Settings Component
+const VoxtralModelSettings = ({ service }) => {
+  const [modelInfo, setModelInfo] = useState(null);
+
+  useEffect(() => {
+    // Mock data initialization
+    const mockData = {
+      model_version: "voxtral-v2",
+      language_support: "multi",
+      beam_size: 5,
+      temperature: 0.7,
+    };
+    setModelInfo(mockData);
+  }, [service]);
+
+  if (!modelInfo) {
+    return (
+      <Box sx={{ textAlign: 'center', p: 3 }}>
+        <LinearProgress />
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          Loading model information...
+        </Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <StorageIcon sx={{ mr: 1, color: 'primary.main' }} />
+          <Typography variant="h6">Voxtral Model Configuration</Typography>
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails>
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Model Version"
+              value={modelInfo.model_version}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Language Support"
+              value={modelInfo.language_support}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Beam Size"
+              value={modelInfo.beam_size}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Temperature"
+              value={modelInfo.temperature}
+              InputProps={{
+                readOnly: true,
+              }}
+              variant="outlined"
+              size="small"
+            />
+          </Grid>
+        </Grid>
+      </AccordionDetails>
+    </Accordion>
+  );
+};
+
+// Advanced Settings Component for STT Services
+const SttAdvancedSettings = ({ service }) => {
   const [settings, setSettings] = useState({
-    autoRestart: true,
-    maxMemory: 4096,
-    logLevel: 'info',
-    timeout: 30,
-    enableMonitoring: true,
-    maxConnections: 100,
-    sslEnabled: false,
-    cacheSize: 512
+    autoRestart: service.auto_restart || true,
+    maxMemory: service.max_memory || 4096,
+    logLevel: service.log_level || 'info',
+    timeout: service.timeout || 30,
+    enableMonitoring: service.enable_monitoring || true,
+    maxConnections: service.max_connections || 100,
+    sslEnabled: service.ssl_enabled || false,
+    cacheSize: service.cache_size || 512
   });
 
   const handleSettingChange = (name, value) => {
@@ -403,185 +603,178 @@ const AdvancedSettings = () => {
   };
 
   const handleSave = () => {
-    console.log("Settings saved:", settings);
+    console.log("Settings saved for", service.machine_name, ":", settings);
     // Here you would typically send the settings to your backend
   };
 
   return (
-    <Box>
-      <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-        <CardContent>
-          <SectionTitle variant="h6">
-            <ComputerIcon />
-            System Settings
-          </SectionTitle>
+    <Accordion sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <SettingsIcon sx={{ mr: 1, color: 'primary.main' }} />
+          <Typography variant="h6">Advanced Settings</Typography>
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails>
+        <Grid container spacing={3}>
+          <Grid item xs={12}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={settings.autoRestart}
+                  onChange={(e) => handleSettingChange('autoRestart', e.target.checked)}
+                  color="primary"
+                />
+              }
+              label={
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  Auto-restart on failure
+                  <Tooltip title="Automatically restart the server if it crashes">
+                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
+                  </Tooltip>
+                </Box>
+              }
+            />
+          </Grid>
 
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.autoRestart}
-                    onChange={(e) => handleSettingChange('autoRestart', e.target.checked)}
-                    color="primary"
-                  />
-                }
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    Auto-restart on failure
-                    <Tooltip title="Automatically restart the server if it crashes">
-                      <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                    </Tooltip>
-                  </Box>
-                }
-              />
-            </Grid>
+          <Grid item xs={12}>
+            <Typography gutterBottom>
+              Maximum Memory (MB): {settings.maxMemory}
+            </Typography>
+            <Slider
+              value={settings.maxMemory}
+              onChange={(e, value) => handleSettingChange('maxMemory', value)}
+              valueLabelDisplay="auto"
+              step={256}
+              marks
+              min={512}
+              max={8192}
+            />
+          </Grid>
 
-            <Grid item xs={12}>
-              <Typography gutterBottom>
-                Maximum Memory (MB): {settings.maxMemory}
-              </Typography>
-              <Slider
-                value={settings.maxMemory}
-                onChange={(e, value) => handleSettingChange('maxMemory', value)}
-                valueLabelDisplay="auto"
-                step={256}
-                marks
-                min={512}
-                max={8192}
-              />
-            </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              select
+              fullWidth
+              label="Log Level"
+              value={settings.logLevel}
+              onChange={(e) => handleSettingChange('logLevel', e.target.value)}
+              variant="outlined"
+              SelectProps={{
+                native: true,
+              }}
+            >
+              {['debug', 'info', 'warning', 'error', 'critical'].map(option => (
+                <option key={option} value={option}>
+                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                </option>
+              ))}
+            </TextField>
+          </Grid>
 
-            <Grid item xs={12} md={6}>
-              <TextField
-                select
-                fullWidth
-                label="Log Level"
-                value={settings.logLevel}
-                onChange={(e) => handleSettingChange('logLevel', e.target.value)}
-                variant="outlined"
-                SelectProps={{
-                  native: true,
-                }}
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Timeout (seconds)"
+              type="number"
+              value={settings.timeout}
+              onChange={(e) => handleSettingChange('timeout', parseInt(e.target.value))}
+              variant="outlined"
+              inputProps={{
+                min: 5,
+                max: 300
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={settings.enableMonitoring}
+                  onChange={(e) => handleSettingChange('enableMonitoring', e.target.checked)}
+                  color="primary"
+                />
+              }
+              label={
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  Enable Detailed Monitoring
+                  <Tooltip title="Collect additional performance metrics">
+                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
+                  </Tooltip>
+                </Box>
+              }
+            />
+          </Grid>
+
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Maximum Connections"
+              type="number"
+              value={settings.maxConnections}
+              onChange={(e) => handleSettingChange('maxConnections', parseInt(e.target.value))}
+              variant="outlined"
+              inputProps={{
+                min: 1,
+                max: 1000
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Cache Size (MB)"
+              type="number"
+              value={settings.cacheSize}
+              onChange={(e) => handleSettingChange('cacheSize', parseInt(e.target.value))}
+              variant="outlined"
+              inputProps={{
+                min: 0,
+                max: 2048
+              }}
+            />
+          </Grid>
+
+          <Grid item xs={12}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={settings.sslEnabled}
+                  onChange={(e) => handleSettingChange('sslEnabled', e.target.checked)}
+                  color="primary"
+                />
+              }
+              label={
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  Enable SSL Encryption
+                  <Tooltip title="Secure connections with SSL/TLS encryption">
+                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
+                  </Tooltip>
+                </Box>
+              }
+            />
+          </Grid>
+
+          <Grid item xs={12}>
+            <Box sx={{ textAlign: 'right' }}>
+              <Button
+                variant="contained"
+                startIcon={<SaveIcon />}
+                onClick={handleSave}
+                size="large"
               >
-                {['debug', 'info', 'warning', 'error', 'critical'].map(option => (
-                  <option key={option} value={option}>
-                    {option.charAt(0).toUpperCase() + option.slice(1)}
-                  </option>
-                ))}
-              </TextField>
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Timeout (seconds)"
-                type="number"
-                value={settings.timeout}
-                onChange={(e) => handleSettingChange('timeout', parseInt(e.target.value))}
-                variant="outlined"
-                inputProps={{
-                  min: 5,
-                  max: 300
-                }}
-              />
-            </Grid>
-
-            <Grid item xs={12}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.enableMonitoring}
-                    onChange={(e) => handleSettingChange('enableMonitoring', e.target.checked)}
-                    color="primary"
-                  />
-                }
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    Enable Detailed Monitoring
-                    <Tooltip title="Collect additional performance metrics">
-                      <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                    </Tooltip>
-                  </Box>
-                }
-              />
-            </Grid>
+                Save Settings
+              </Button>
+            </Box>
           </Grid>
-        </CardContent>
-      </Card>
-
-      <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-        <CardContent>
-          <SectionTitle variant="h6">
-            <NetworkIcon />
-            Network Settings
-          </SectionTitle>
-
-          <Grid container spacing={3}>
-            <Grid item xs={12}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={settings.sslEnabled}
-                    onChange={(e) => handleSettingChange('sslEnabled', e.target.checked)}
-                    color="primary"
-                  />
-                }
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    Enable SSL Encryption
-                    <Tooltip title="Secure connections with SSL/TLS encryption">
-                      <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                    </Tooltip>
-                  </Box>
-                }
-              />
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Maximum Connections"
-                type="number"
-                value={settings.maxConnections}
-                onChange={(e) => handleSettingChange('maxConnections', parseInt(e.target.value))}
-                variant="outlined"
-                inputProps={{
-                  min: 1,
-                  max: 1000
-                }}
-              />
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Cache Size (MB)"
-                type="number"
-                value={settings.cacheSize}
-                onChange={(e) => handleSettingChange('cacheSize', parseInt(e.target.value))}
-                variant="outlined"
-                inputProps={{
-                  min: 0,
-                  max: 2048
-                }}
-              />
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-
-      <Box sx={{ textAlign: 'right' }}>
-        <Button
-          variant="contained"
-          startIcon={<SaveIcon />}
-          onClick={handleSave}
-          size="large"
-        >
-          Save All Settings
-        </Button>
-      </Box>
-    </Box>
+        </Grid>
+      </AccordionDetails>
+    </Accordion>
   );
 };
 
@@ -591,6 +784,7 @@ const SettingsManagement = () => {
   const [loading, setLoading] = useState(true);
   const [streamError, setStreamError] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
+  const [selectedSttService, setSelectedSttService] = useState('');
   const [sseConnections, setSseConnections] = useState({});
 
   // Fetch STT services from API
@@ -610,6 +804,11 @@ const SettingsManagement = () => {
         }));
 
         setServers(initialServers);
+
+        // Set default selected service if available
+        if (services.length > 0) {
+          setSelectedSttService(services[0].container_name);
+        }
 
         // Fetch status for each service
         services.forEach(service => {
@@ -752,6 +951,10 @@ const SettingsManagement = () => {
     setActiveTab(newValue);
   };
 
+  const handleSttServiceChange = (event) => {
+    setSelectedSttService(event.target.value);
+  };
+
   if (loading && servers.length === 0) {
     return (
       <Box sx={{ textAlign: 'center', p: 6 }}>
@@ -762,6 +965,13 @@ const SettingsManagement = () => {
       </Box>
     );
   }
+
+  // Group servers by service type
+  const sttServices = servers.filter(server => server.service_type === 'stt');
+  const otherServices = servers.filter(server => server.service_type !== 'stt');
+
+  // Get the currently selected STT service
+  const currentSttService = sttServices.find(service => service.container_name === selectedSttService);
 
   return (
     <Box sx={{ p: 3, maxWidth: 1200, margin: '0 auto' }}>
@@ -799,8 +1009,8 @@ const SettingsManagement = () => {
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
         <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary">
-          <Tab label="Server Management" />
-          <Tab label="Advanced Settings" />
+          <Tab label="Service Management" icon={<StorageIcon />} iconPosition="start" />
+          <Tab label="STT Configuration" icon={<MicIcon />} iconPosition="start" />
         </Tabs>
       </Box>
 
@@ -814,15 +1024,65 @@ const SettingsManagement = () => {
               loading={loading}
             />
           ))}
-
-          <Box sx={{ mt: 3 }}>
-            <WhisperModelInfo />
-          </Box>
         </Box>
       </TabPanel>
 
       <TabPanel value={activeTab} index={1}>
-        <AdvancedSettings />
+        <Box>
+          {sttServices.length > 0 ? (
+            <>
+              <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Typography variant="h6" sx={{ mr: 2 }}>
+                      Select STT Service:
+                    </Typography>
+                    <FormControl sx={{ minWidth: 200 }}>
+                      <Select
+                        value={selectedSttService}
+                        onChange={handleSttServiceChange}
+                        displayEmpty
+                      >
+                        {sttServices.map(service => (
+                          <MenuItem key={service.container_name} value={service.container_name}>
+                            {service.display_name || service.machine_name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </Box>
+                </CardContent>
+              </Card>
+
+              {currentSttService && (
+                <Box>
+                  {/* Service-specific configuration based on service type */}
+                  {currentSttService.machine_name.includes('whisper') && (
+                    <WhisperModelSettings service={currentSttService} />
+                  )}
+                  {currentSttService.machine_name.includes('parakeet') && (
+                    <ParakeetModelSettings service={currentSttService} />
+                  )}
+                  {currentSttService.machine_name.includes('voxtral') && (
+                    <VoxtralModelSettings service={currentSttService} />
+                  )}
+
+                  {/* Advanced settings for all STT services */}
+                  <SttAdvancedSettings service={currentSttService} />
+                </Box>
+              )}
+            </>
+          ) : (
+            <Box sx={{ textAlign: 'center', py: 6 }}>
+              <Typography variant="h6" color="textSecondary">
+                No STT services configured
+              </Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+                Add STT services to manage their configurations
+              </Typography>
+            </Box>
+          )}
+        </Box>
       </TabPanel>
     </Box>
   );

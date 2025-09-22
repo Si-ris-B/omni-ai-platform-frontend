@@ -39,6 +39,26 @@ const containerService = {
     console.log(`[SSE] Connecting to status stream: ${streamUrl}`);
     return new EventSource(streamUrl);
   },
+
+  /**
+   * NEW METHOD: Fetches external services list from Django backend
+   * @param {string} serviceType - Optional filter by service type (e.g., 'stt')
+   */
+  getExternalServices: (serviceType = null) => {
+    const params = {};
+    if (serviceType) {
+      params.service_type = serviceType;
+    }
+    return apiClient.get(`${CONTAINER_API_PATH}/services/`, { params });
+  },
+
+  /**
+   * NEW METHOD: Fetches STT service status using the STT-specific endpoint
+   * @param {string} serviceName - The machine name of the STT service
+   */
+  getSTTServiceStatus: (serviceName) => {
+    return apiClient.get(`/api/v1/stt/${serviceName}/status/`);
+  }
 };
 
 export default containerService;

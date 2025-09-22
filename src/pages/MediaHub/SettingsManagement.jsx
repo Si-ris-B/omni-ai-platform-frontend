@@ -20,7 +20,9 @@ import {
   IconButton,
   Tooltip,
   styled,
-  Paper
+  Paper,
+  Stack,
+  alpha
 } from '@mui/material';
 import {
   CheckCircle as CheckCircleIcon,
@@ -32,8 +34,12 @@ import {
   Save as SaveIcon,
   Computer as ComputerIcon,
   Security as SecurityIcon,
-  NetworkCheck as NetworkIcon
+  NetworkCheck as NetworkIcon,
+  Link as LinkIcon,
+  PlayArrow as PlayIcon,
+  Stop as StopIcon
 } from '@mui/icons-material';
+import containerService from '../../services/containerService.js';
 
 // Styled components
 const StatisticCard = styled(Paper)(({ theme }) => ({
@@ -53,6 +59,32 @@ const SectionTitle = styled(Typography)(({ theme }) => ({
   }
 }));
 
+// Sophisticated Toggle Button Component
+const ServiceToggleButton = styled(Button)(({ theme, active }) => ({
+  borderRadius: 20,
+  padding: '6px 16px',
+  minWidth: 120,
+  fontWeight: 600,
+  textTransform: 'none',
+  transition: 'all 0.3s ease',
+  border: `2px solid ${active ? theme.palette.success.main : theme.palette.grey[400]}`,
+  backgroundColor: active ? alpha(theme.palette.success.main, 0.1) : alpha(theme.palette.grey[400], 0.1),
+  color: active ? theme.palette.success.dark : theme.palette.grey[700],
+  '&:hover': {
+    backgroundColor: active ? alpha(theme.palette.success.main, 0.2) : alpha(theme.palette.grey[400], 0.2),
+    borderColor: active ? theme.palette.success.dark : theme.palette.grey[600],
+  },
+  '& .MuiButton-startIcon': {
+    transition: 'transform 0.3s ease',
+    transform: active ? 'rotate(360deg)' : 'rotate(0deg)',
+  },
+  '&.Mui-disabled': {
+    border: `2px solid ${theme.palette.grey[300]}`,
+    backgroundColor: alpha(theme.palette.grey[300], 0.1),
+    color: theme.palette.grey[500],
+  }
+}));
+
 const TabPanel = (props) => {
   const { children, value, index, ...other } = props;
   return (
@@ -68,84 +100,143 @@ const TabPanel = (props) => {
   );
 };
 
-// Reusable Server Card Component
+// Improved Server Card Component with sophisticated toggle
 const ServerCard = ({ server, onToggle, loading = false, error = false }) => {
   const isRunning = server.status === 'running';
   const isFound = server.status !== 'not_found';
-  const tagColor = isRunning ? 'success' : (isFound ? 'default' : 'error');
+  const canToggle = isFound && !loading; // Allow toggling when service is found and not loading
+
+  const handleToggle = () => {
+    onToggle(server.container_name, !isRunning);
+  };
 
   return (
-    <Card variant="outlined" sx={{ mb: 2 }}>
+    <Card variant="outlined" sx={{ mb: 3, boxShadow: 3, borderRadius: 2 }}>
       <CardContent>
-        <Grid container alignItems="center" spacing={2}>
-          <Grid item>
+        {/* Header Section */}
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
             <Avatar
               sx={{
-                width: 64,
-                height: 64,
-                bgcolor: isRunning ? 'success.main' : 'grey.400'
+                width: 56,
+                height: 56,
+                bgcolor: isRunning ? 'success.light' : 'grey.300',
+                mr: 2
               }}
             >
-              <StorageIcon fontSize="large" />
+              <StorageIcon sx={{ color: isRunning ? 'success.dark' : 'grey.600' }} />
             </Avatar>
-          </Grid>
-          <Grid item xs>
-            <Typography variant="h6" sx={{ wordBreak: 'break-all' }}>
-              {server.container_name || server.name}
-            </Typography>
-            <Typography variant="body2" color="textSecondary">
-              {server.description || 'Service Container'}
-            </Typography>
-          </Grid>
-          <Grid item>
-            <Switch
-              checked={isRunning}
-              onChange={(e) => onToggle(server.id, e.target.checked)}
-              disabled={!isFound || loading}
-              color="primary"
-              icon={<PowerSettingsNewIcon />}
-              checkedIcon={<CheckCircleIcon />}
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                {server.display_name || server.machine_name}
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                {server.description || 'Service Container'}
+              </Typography>
+            </Box>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+            <Chip
+              label={server.status.replace('_', ' ').toUpperCase()}
+              color={isRunning ? 'success' : (isFound ? 'default' : 'error')}
+              size="small"
+              sx={{ mb: 1 }}
             />
-          </Grid>
-        </Grid>
+            <ServiceToggleButton
+              active={isRunning ? 1 : 0}
+              onClick={handleToggle}
+              disabled={!canToggle}
+              startIcon={isRunning ? <StopIcon /> : <PlayIcon />}
+              variant="outlined"
+            >
+              {isRunning ? 'Stop' : 'Start'}
+            </ServiceToggleButton>
+          </Box>
+        </Box>
 
         {error && (
-          <Alert severity="error" sx={{ mt: 2 }}>
+          <Alert severity="error" sx={{ mb: 2 }}>
             Error communicating with server
           </Alert>
         )}
 
-        <Grid container spacing={2} sx={{ mt: 1 }}>
-          <Grid item xs={12} sm={4}>
-            <StatisticCard elevation={0}>
-              <Typography variant="body2" color="textSecondary" gutterBottom>
-                Status
+        {/* Main Content Grid */}
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <StatisticCard elevation={0} sx={{ height: '100%' }}>
+              <Typography variant="body2" color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
+                Service Details
               </Typography>
-              <Chip
-                label={server.status.replace('_', ' ').toUpperCase()}
-                color={tagColor}
-                size="small"
-              />
+              <Stack spacing={1} sx={{ mt: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
+                    Machine Name:
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                    {server.machine_name}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
+                    Container:
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                    {server.container_name}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
+                    Container ID:
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                    {server.container_id ? `${server.container_id.substring(0, 12)}...` : 'N/A'}
+                  </Typography>
+                </Box>
+              </Stack>
             </StatisticCard>
           </Grid>
-          <Grid item xs={12} sm={4}>
-            <StatisticCard elevation={0}>
-              <Typography variant="body2" color="textSecondary" gutterBottom>
-                Container ID
+
+          <Grid item xs={12} md={6}>
+            <StatisticCard elevation={0} sx={{ height: '100%' }}>
+              <Typography variant="body2" color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
+                Service Information
               </Typography>
-              <Typography variant="body1" noWrap>
-                {server.container_id || 'N/A'}
-              </Typography>
-            </StatisticCard>
-          </Grid>
-          <Grid item xs={12} sm={4}>
-            <StatisticCard elevation={0}>
-              <Typography variant="body2" color="textSecondary" gutterBottom>
-                Image
-              </Typography>
-              <Typography variant="body1" noWrap>
-                {server.image?.split('@')[0] || 'N/A'}
-              </Typography>
+              <Stack spacing={1} sx={{ mt: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
+                    URL:
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                    <LinkIcon sx={{ fontSize: 16, mr: 0.5, color: 'text.secondary' }} />
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {server.service_url || 'N/A'}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
+                    Type:
+                  </Typography>
+                  <Chip
+                    label={server.service_type?.toUpperCase() || 'N/A'}
+                    size="small"
+                    variant="outlined"
+                    sx={{ height: 20 }}
+                  />
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
+                    Default:
+                  </Typography>
+                  <Chip
+                    label={server.is_default ? 'YES' : 'NO'}
+                    size="small"
+                    color={server.is_default ? 'success' : 'default'}
+                    sx={{ height: 20 }}
+                  />
+                </Box>
+              </Stack>
             </StatisticCard>
           </Grid>
         </Grid>
@@ -189,7 +280,7 @@ const WhisperModelInfo = () => {
   }
 
   return (
-    <Card variant="outlined">
+    <Card variant="outlined" sx={{ boxShadow: 2, borderRadius: 2 }}>
       <CardContent>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
           <SectionTitle variant="h6">
@@ -318,7 +409,7 @@ const AdvancedSettings = () => {
 
   return (
     <Box>
-      <Card variant="outlined" sx={{ mb: 3 }}>
+      <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
         <CardContent>
           <SectionTitle variant="h6">
             <ComputerIcon />
@@ -419,7 +510,7 @@ const AdvancedSettings = () => {
         </CardContent>
       </Card>
 
-      <Card variant="outlined" sx={{ mb: 3 }}>
+      <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
         <CardContent>
           <SectionTitle variant="h6">
             <NetworkIcon />
@@ -500,71 +591,168 @@ const SettingsManagement = () => {
   const [loading, setLoading] = useState(true);
   const [streamError, setStreamError] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
+  const [sseConnections, setSseConnections] = useState({});
 
-  // Mock data for servers
+  // Fetch STT services from API
   useEffect(() => {
-    const mockServers = [
-      {
-        id: 'stt-service',
-        name: 'STT_SERVICE',
-        container_name: 'stt-service-container',
-        status: 'running',
-        container_id: 'a1b2c3d4e5f6',
-        image: 'stt-service:latest@sha256:abc123',
-        description: 'Speech-to-Text Service Container'
-      },
-      {
-        id: 'llm-service',
-        name: 'LLM_SERVICE',
-        container_name: 'llm-service-container',
-        status: 'stopped',
-        container_id: 'f6e5d4c3b2a1',
-        image: 'llm-service:latest@sha256:def456',
-        description: 'Large Language Model Service Container'
-      },
-      {
-        id: 'api-gateway',
-        name: 'API_GATEWAY',
-        container_name: 'api-gateway-container',
-        status: 'not_found',
-        container_id: null,
-        image: null,
-        description: 'API Gateway Service Container'
+    const fetchServices = async () => {
+      try {
+        setLoading(true);
+        const response = await containerService.getExternalServices('stt');
+        const services = response.data;
+
+        // Initialize servers with default status
+        const initialServers = services.map(service => ({
+          ...service,
+          status: 'unknown',
+          container_id: null,
+          image: null
+        }));
+
+        setServers(initialServers);
+
+        // Fetch status for each service
+        services.forEach(service => {
+          fetchServiceStatus(service.container_name);
+          setupStatusStream(service.container_name);
+        });
+      } catch (error) {
+        console.error('Error fetching services:', error);
+        setLoading(false);
       }
-    ];
+    };
 
-    // Simulate loading delay
-    const timer = setTimeout(() => {
-      setServers(mockServers);
-      setLoading(false);
-    }, 1500);
+    fetchServices();
 
-    return () => clearTimeout(timer);
+    // Cleanup SSE connections on unmount
+    return () => {
+      Object.values(sseConnections).forEach(eventSource => {
+        if (eventSource && typeof eventSource.close === 'function') {
+          eventSource.close();
+        }
+      });
+    };
   }, []);
 
-  const handleToggle = (serverId, checked) => {
-    console.log(`Toggling server ${serverId} to ${checked ? 'on' : 'off'}`);
-    // In a real application, you would make an API call here
+  const fetchServiceStatus = async (containerName) => {
+    try {
+      // Use container_name for the API call
+      const response = await containerService.getContainerStatus(containerName);
+      const statusData = response.data;
 
-    // Update local state for demonstration
-    setServers(prev => prev.map(server =>
-      server.id === serverId
-        ? { ...server, status: checked ? 'running' : 'stopped' }
-        : server
-    ));
+      setServers(prevServers =>
+        prevServers.map(server =>
+          server.container_name === containerName
+            ? { ...server, ...statusData }
+            : server
+        )
+      );
+    } catch (error) {
+      console.error(`Error fetching status for ${containerName}:`, error);
+      setServers(prevServers =>
+        prevServers.map(server =>
+          server.container_name === containerName
+            ? { ...server, status: 'error' }
+            : server
+        )
+      );
+    } finally {
+      if (servers.length > 0) {
+        setLoading(false);
+      }
+    }
   };
 
-  const handleRefresh = () => {
+  const setupStatusStream = (containerName) => {
+    try {
+      const eventSource = containerService.getStatusStream(containerName);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          setServers(prevServers =>
+            prevServers.map(server =>
+              server.container_name === containerName
+                ? { ...server, ...data }
+                : server
+            )
+          );
+        } catch (parseError) {
+          console.error('Error parsing SSE ', parseError);
+        }
+      };
+
+      eventSource.onerror = (error) => {
+        console.error(`SSE error for ${containerName}:`, error);
+        setStreamError(true);
+      };
+
+      // Store the event source reference
+      setSseConnections(prev => ({
+        ...prev,
+        [containerName]: eventSource
+      }));
+    } catch (error) {
+      console.error(`Error setting up SSE for ${containerName}:`, error);
+      setStreamError(true);
+    }
+  };
+
+  const handleToggle = async (containerName, checked) => {
+    try {
+      const action = checked ? 'start' : 'stop';
+      await containerService.controlContainer(containerName, action);
+
+      // Optimistically update the UI
+      setServers(prevServers =>
+        prevServers.map(server =>
+          server.container_name === containerName
+            ? { ...server, status: checked ? 'running' : 'stopped' }
+            : server
+        )
+      );
+    } catch (error) {
+      console.error(`Error toggling ${containerName}:`, error);
+      // Revert the UI change on error
+      setServers(prevServers =>
+        prevServers.map(server =>
+          server.container_name === containerName
+            ? { ...server, status: checked ? 'stopped' : 'running' }
+            : server
+        )
+      );
+    }
+  };
+
+  const handleRefresh = async () => {
     setLoading(true);
-    // Simulate refresh
-    setTimeout(() => setLoading(false), 1000);
+    setStreamError(false);
+    try {
+      const response = await containerService.getExternalServices('stt');
+      const services = response.data;
+
+      // Update servers list
+      setServers(prevServers => {
+        const updatedServers = services.map(service => {
+          const existingServer = prevServers.find(s => s.container_name === service.container_name);
+          return existingServer ? { ...existingServer, ...service } : { ...service, status: 'unknown' };
+        });
+        return updatedServers;
+      });
+
+      // Refresh status for each service
+      services.forEach(service => fetchServiceStatus(service.container_name));
+    } catch (error) {
+      console.error('Error refreshing services:', error);
+      setLoading(false);
+    }
   };
 
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
   };
 
-  if (loading) {
+  if (loading && servers.length === 0) {
     return (
       <Box sx={{ textAlign: 'center', p: 6 }}>
         <LinearProgress />
@@ -585,6 +773,7 @@ const SettingsManagement = () => {
           variant="outlined"
           startIcon={<RefreshIcon />}
           onClick={handleRefresh}
+          sx={{ px: 3 }}
         >
           Refresh
         </Button>
@@ -599,7 +788,7 @@ const SettingsManagement = () => {
           severity="warning"
           sx={{ mb: 3 }}
           action={
-            <Button color="inherit" size="small">
+            <Button color="inherit" size="small" onClick={handleRefresh}>
               RETRY
             </Button>
           }
@@ -609,7 +798,7 @@ const SettingsManagement = () => {
       )}
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={activeTab} onChange={handleTabChange}>
+        <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary">
           <Tab label="Server Management" />
           <Tab label="Advanced Settings" />
         </Tabs>
@@ -619,9 +808,10 @@ const SettingsManagement = () => {
         <Box>
           {servers.map(server => (
             <ServerCard
-              key={server.id}
+              key={server.container_name}
               server={server}
               onToggle={handleToggle}
+              loading={loading}
             />
           ))}
 

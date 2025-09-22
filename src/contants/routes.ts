@@ -1,6 +1,6 @@
 const themePrefix = '/theme';
 const userPrefix = '/user';
-const blogPrefix = '/blog';
+const sttPrefix = '/stt';
 const componentPrefix = `${themePrefix}/component`;
 const orderPrefix = '/order';
 const jobsPrefix = '/jobs';
@@ -8,16 +8,17 @@ const jobsPrefix = '/jobs';
 export const routes = {
   dashboard: '/',
   user: userPrefix,
-  userAccount: `${userPrefix}/account`,
-  userProfile: `${userPrefix}/profile`,
-  userList: `${userPrefix}/list`,
-  userCreate: `${userPrefix}/create`,
-  userEdit: `${userPrefix}/edit`,
-  blog: `${blogPrefix}/list`,
-  blogCreatePost: `${blogPrefix}/create`,
-  blogEditPost: `${blogPrefix}/edit`,
-  blogPost: `${blogPrefix}/post`,
-  uploads: `${blogPrefix}/uploads`,
+  // userAccount: `${userPrefix}/account`,
+  // userProfile: `${userPrefix}/profile`,
+  // userList: `${userPrefix}/list`,
+  // userCreate: `${userPrefix}/create`,
+  // userEdit: `${userPrefix}/edit`,
+  blog: `${sttPrefix}/list`,
+  blogCreatePost: `${sttPrefix}/create`,
+  blogEditPost: `${sttPrefix}/edit`,
+  blogPost: `${sttPrefix}/post`,
+  uploads: `${sttPrefix}/uploads`,
+  settings: `${sttPrefix}/settings`,
   themeTypography: `${themePrefix}/typography`,
   themeColors: `${themePrefix}/colors`,
   componentsButton: `${componentPrefix}/button`,

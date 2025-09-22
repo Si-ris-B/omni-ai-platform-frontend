@@ -1,84 +1,53 @@
-// src/components/MediaHub/UploadTranscribeTab/UploadTranscribeTab.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  Box,
-  Grid,
-  Card,
-  CardContent,
-  Typography,
-  TextField,
-  Button,
-  FormControl,
-  InputLabel,
-  Select,
-  FormControlLabel,
-  RadioGroup,
-  Radio,
-  Divider,
-  Chip,
-  Tabs,
-  Tab,
-  Paper,
-  Alert,
-  MenuItem,
-  Autocomplete,
-  IconButton
+  Box, Grid, Card, CardContent, Typography, TextField, Button, FormControl, InputLabel,
+  Select, FormControlLabel, RadioGroup, Radio, Divider, Chip, Tabs, Tab, Paper,
+  MenuItem, Autocomplete, IconButton, CircularProgress
 } from '@mui/material';
-import {
-  PlayArrow as PlayArrowIcon,
-  Download as DownloadIcon,
-  Translate as TranslateIcon,
-  Info as InfoIcon,
-  CloudUpload as CloudUploadIcon,
-  Transcribe as TranscribeIcon,
-  Close as CloseIcon,
-  MusicNote as MusicNoteIcon,
-  Videocam as VideocamIcon
-} from '@mui/icons-material';
-import uploadService from '../../../services/uploadService';
-import youtubeService from '../../../services/youtubeService';
+import { Translate as TranslateIcon, Transcribe as TranscribeIcon, Close as CloseIcon } from '@mui/icons-material';
+
+// Import services
+import mediaProcessingService from '../../../services/mediaProcessingService';
+
+// Import child components
 import FileUploadArea from '../../common/FileUploadArea/FileUploadArea';
 import ProcessingLogs from '../TranscriptTool/ProcessingLogs';
-// Assuming MediaPreviewCard is defined and imported
 import MediaPreviewCard from '../MediaPreviewCard/MediaPreviewCard';
+import TranscriptViewer from '../TranscriptTool/TranscriptViewer';
 
-// Define TabPanel locally (copied from original file)
 function TabPanel({ children, value, index, ...other }) {
   return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`transcribe-tabpanel-${index}`}
-      aria-labelledby={`transcribe-tab-${index}`}
-      {...other}
-    >
+    <div role="tabpanel" hidden={value !== index} id={`transcribe-tabpanel-${index}`} aria-labelledby={`transcribe-tab-${index}`} {...other}>
       {value === index && <Box sx={{ py: 2 }}>{children}</Box>}
     </div>
   );
 }
 
-function UploadTranscribeTab({ showNotification, onUploadSuccess }) {
-  // Upload states
-  const [filesToUpload, setFilesToUpload] = useState([]);
+function UploadTranscribeTab({ showNotification }) {
+  // --- STATE MANAGEMENT ---
+  // Data for the UI preview card
+  const [currentMediaPreview, setCurrentMediaPreview] = useState(null);
+  // Data needed for the final API call to /stt/process
+  const [mediaForProcessing, setMediaForProcessing] = useState(null);
+
   const [youtubeInput, setYoutubeInput] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
+  const [isStaging, setIsStaging] = useState(false); // For the "Add" button loading state
+  const [isProcessing, setIsProcessing] = useState(false); // For the "Start Transcription" button loading state
 
-  // Media preview states
-  const [currentMedia, setCurrentMedia] = useState(null);
-  const [mediaType, setMediaType] = useState(null); // 'youtube', 'audio', 'video'
-
-  // Transcription states
+  // --- PRESERVED STATES FROM YOUR ORIGINAL COMPONENT ---
   const [selectedModel, setSelectedModel] = useState("faster-whisper");
   const [selectedSize, setSelectedSize] = useState("large-v2");
   const [outputFormat, setOutputFormat] = useState("text");
-  const [actionType, setActionType] = useState("transcribe"); // 'transcribe' or 'translate'
+  const [actionType, setActionType] = useState("transcribe");
   const [targetLanguage, setTargetLanguage] = useState("English");
-  const [loading, setLoading] = useState(false);
-  const [logs, setLogs] = useState([]);
-  const [transcript, setTranscript] = useState("");
   const [error, setError] = useState(null);
+
+  // Results states
+  const [transcript, setTranscript] = useState("");
+  const [logs, setLogs] = useState([]);
   const [activeTab, setActiveTab] = useState(0);
 
+  // --- STATIC DATA & STYLES ---
   const modelOptions = {
     'faster-whisper': ['tiny', 'base', 'small', 'medium', 'large-v1', 'large-v2', 'large-v3'],
     'parakeet': ['small', 'medium', 'large'],
@@ -86,406 +55,241 @@ function UploadTranscribeTab({ showNotification, onUploadSuccess }) {
   };
 
   const languages = [
-    { code: 'en', name: 'English' },
-    { code: 'es', name: 'Spanish' },
-    { code: 'fr', name: 'French' },
-    { code: 'de', name: 'German' },
-    { code: 'it', name: 'Italian' },
-    { code: 'pt', name: 'Portuguese' },
-    { code: 'ru', name: 'Russian' },
-    { code: 'zh', name: 'Chinese' },
-    { code: 'ja', name: 'Japanese' },
-    { code: 'ko', name: 'Korean' },
-    { code: 'ar', name: 'Arabic' },
-    { code: 'hi', name: 'Hindi' }
+    { code: 'en', name: 'English' }, { code: 'es', name: 'Spanish' },
+    { code: 'fr', name: 'French' }, { code: 'de', name: 'German' },
+    { code: 'it', name: 'Italian' }, { code: 'pt', name: 'Portuguese' },
+    { code: 'ru', name: 'Russian' }, { code: 'zh', name: 'Chinese' },
+    { code: 'ja', name: 'Japanese' }, { code: 'ko', name: 'Korean' },
+    { code: 'ar', name: 'Arabic' }, { code: 'hi', name: 'Hindi' }
   ];
 
-  // Helper style for making top cards equal height
   const commonCardStyle = {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    '& .MuiCardContent-root': {
-      flexGrow: 1,
-    }
+    display: 'flex', flexDirection: 'column', height: '100%',
+    '& .MuiCardContent-root': { flexGrow: 1 }
   };
 
+  // --- EFFECTS ---
+  useEffect(() => {
+    return () => {
+      if (currentMediaPreview && currentMediaPreview.url && currentMediaPreview.url.startsWith('blob:')) {
+        URL.revokeObjectURL(currentMediaPreview.url);
+      }
+    };
+  }, [currentMediaPreview]);
 
-  // Upload functions
-  const handleUpload = async () => {
-    if (filesToUpload.length === 0) {
-      showNotification('error', 'No files selected for upload.');
-      return;
+  // --- HANDLER FUNCTIONS ---
+  const clearCurrentMedia = () => {
+    if (currentMediaPreview && currentMediaPreview.url && currentMediaPreview.url.startsWith('blob:')) {
+      URL.revokeObjectURL(currentMediaPreview.url);
     }
+    setCurrentMediaPreview(null);
+    setMediaForProcessing(null);
+    setTranscript("");
+    setLogs([]);
+    setError(null);
+  };
 
-    setIsUploading(true);
+  /**
+   * STAGES a local file by preparing its data for preview and processing.
+   * This step does NOT make an API call.
+   */
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    clearCurrentMedia();
+    const objectUrl = URL.createObjectURL(file);
+
+    // Set data for the UI preview card
+    setCurrentMediaPreview({
+      name: file.name,
+      type: file.type.includes('audio') ? 'audio' : 'video',
+      url: objectUrl,
+      size: file.size,
+    });
+
+    // Set data for the FINAL API call to /stt/process
+    setMediaForProcessing({
+      type: 'upload',
+      fileObject: file,
+    });
+
+    showNotification('success', `${file.name} is ready for processing.`);
+  };
+
+  /**
+   * STAGES a YouTube URL by calling the 'prepare' endpoint to get audio details for the preview.
+   */
+  const handleAddYoutube = async () => {
+    if (!youtubeInput) { showNotification('error', 'Please enter a YouTube URL.'); return; }
+    const youtubeIdMatch = youtubeInput.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
+    if (!youtubeIdMatch) { showNotification('error', 'Invalid YouTube URL'); return; }
+
+    clearCurrentMedia();
+    setIsStaging(true);
+    showNotification('info', 'Preparing audio from YouTube...');
 
     try {
-      // Simulate the upload process
-      const uploadedMedia = filesToUpload.map(file => {
-        const type = file.type.includes('audio') ? 'audio' :
-          file.type.includes('video') ? 'video' : 'other';
+      const response = await mediaProcessingService.prepareYoutubeAudio(youtubeInput);
+      const fileDetails = response.data;
 
-        // Add a dummy URL for MediaPreviewCard demonstration
-        const dummyUrl = type === 'audio'
-          ? 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
-          : type === 'video'
-            ? 'https://www.w3schools.com/html/mov_bbb.mp4'
-            : null;
-
-        return {
-          id: Math.random().toString(36).substring(7),
-          name: file.name,
-          type: type,
-          size: file.size,
-          duration: type !== 'other' ? '03:45' : null,
-          uploadedAt: new Date().toISOString(),
-          url: dummyUrl
-        };
+      // Set data for the UI preview card (using server-side URL)
+      setCurrentMediaPreview({
+        name: fileDetails.original_filename,
+        type: 'audio',
+        url: fileDetails.file, // Server URL for the waveform
       });
 
-      // Set the first relevant uploaded file as current media
-      if (uploadedMedia.length > 0 && (uploadedMedia[0].type === 'audio' || uploadedMedia[0].type === 'video')) {
-        setCurrentMedia(uploadedMedia[0]);
-        setMediaType(uploadedMedia[0].type);
-      } else if (uploadedMedia.length > 0) {
-        // Handle successful upload of non-previewable file (e.g., text)
-        setCurrentMedia(uploadedMedia[0]);
-        setMediaType(uploadedMedia[0].type);
-      }
-
-      setFilesToUpload([]);
-      showNotification('success', `${uploadedMedia.length} file(s) uploaded successfully!`);
-      onUploadSuccess();
-    } catch (error) {
-      console.error("Upload failed:", error);
-      showNotification('error', 'An error occurred during upload.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleAddToLibrary = async () => {
-    if (!youtubeInput) {
-      showNotification('error', 'Please enter a YouTube URL.');
-      return;
-    }
-
-    // Helper function to extract YouTube ID (needed because the video service call is mocked)
-    const youtubeIdMatch = youtubeInput.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/);
-
-    if (!youtubeIdMatch) {
-      showNotification('error', 'Invalid YouTube URL');
-      return;
-    }
-
-    const videoId = youtubeIdMatch[1];
-
-
-    try {
-      // Simulate YouTube video data fetch
-      const youtubeMedia = {
-        id: videoId,
-        title: "Sample YouTube Video (10:30)",
-        thumbnail: `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`,
-        channel: "Sample Channel",
-        duration: "10:30",
-        views: "1.2M views",
-        date: "2 weeks ago",
+      // Set data for the FINAL API call (using the original URL)
+      setMediaForProcessing({
         type: 'youtube',
-        url: youtubeInput // Store original URL for transcription
-      };
+        url: youtubeInput,
+      });
 
-      setCurrentMedia(youtubeMedia);
-      setMediaType('youtube');
-      setYoutubeInput('');
-      showNotification('success', 'YouTube video added to media queue.');
-      onUploadSuccess();
+      showNotification('success', 'YouTube audio is ready for processing.');
     } catch (error) {
-      const errorMsg = error.response?.data?.error || 'Failed to add YouTube link.';
-      showNotification('error', errorMsg);
+      showNotification('error', 'Failed to prepare audio from YouTube.');
+    } finally {
+      setIsStaging(false);
+      setYoutubeInput('');
     }
   };
 
-  const handleTranscribe = async () => {
-    if (!currentMedia) {
-      setError("Please select media to process");
+  /**
+   * PROCESSES the staged media by calling the single '/stt/process' endpoint.
+   */
+  const handleStartProcessing = async () => {
+    if (!mediaForProcessing) return;
+    if (actionType === 'translate') {
+      showNotification('info', 'Translation feature not yet connected to the backend.');
       return;
     }
 
-    setError(null);
-    setLoading(true);
-    setLogs([]);
+    setIsProcessing(true);
+    setLogs([{ type: "info", message: `Starting processing for ${currentMediaPreview.name}...` }]);
     setTranscript("");
+    setError(null);
     setActiveTab(1);
 
     try {
-      setLogs(prev => [
-        ...prev,
-        { type: "info", message: "Starting transcription process" },
-        { type: "info", message: `Model: ${selectedModel}-${selectedSize}` },
-        { type: "info", message: `Action: ${actionType === 'transcribe' ? 'Transcribe' : `Translate to ${targetLanguage}`}` },
-        { type: "info", message: `Processing: ${currentMedia.title || currentMedia.name}` },
-      ]);
+      const formatForApi = outputFormat === 'text' ? 'txt' : 'srt';
 
-      // Simulate heavy processing
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      const response = await mediaProcessingService.processMedia(mediaForProcessing, formatForApi);
 
-      let dummyTranscript = "";
-      if (actionType === 'transcribe') {
-        dummyTranscript = "This is a sample transcript generated from the media content. It demonstrates how the transcription system would work with different types of media inputs.\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam euismod, nisl eget aliquam ultricies, nunc nisl aliquet nunc, quis aliquam nisl nunc eu nisl.";
-      } else {
-        dummyTranscript = `[Translated to ${targetLanguage}] Este es un ejemplo de transcripción traducida generada a partir del contenido multimedia. Demuestra cómo funcionaría el sistema de traducción con diferentes tipos de entradas multimedia.\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam euismod, nisl eget aliquam ultricies, nunc nisl aliquet nunc, quis aliquam nisl nunc eu nisl.`;
-      }
-
-      if (outputFormat === 'srt') {
-        dummyTranscript = "1\n00:00:00,000 --> 00:00:04,000\nThis is a sample transcript generated from the media content.\n\n2\n00:00:04,000 --> 00:00:08,000\nIt demonstrates how the transcription system would work.\n\n3\n00:00:08,000 --> 00:00:12,000\nLorem ipsum dolor sit amet, consectetur adipiscing elit.";
-      }
-
-      setLogs(prev => [
-        ...prev,
-        { type: "success", message: "Processing completed successfully" },
-      ]);
-
-      setTranscript(dummyTranscript);
+      setTranscript(response.data.content);
+      setLogs(prev => [...prev, { type: "success", message: "Processing completed successfully." }]);
       setActiveTab(0);
-      showNotification('success', `${actionType === 'transcribe' ? 'Transcript' : 'Translation'} generated successfully`);
+      showNotification('success', 'Transcription complete!');
     } catch (err) {
-      const errorMessage = "Failed to process media (Simulated Error)";
-      setError(errorMessage);
-      setLogs(prev => [
-        ...prev,
-        { type: "error", message: errorMessage },
-      ]);
-      showNotification('error', errorMessage);
+      const errorMsg = err.response?.data?.error || "An unexpected error occurred.";
+      setError(errorMsg);
+      setLogs(prev => [...prev, { type: "error", message: errorMsg }]);
+      showNotification('error', errorMsg);
     } finally {
-      setLoading(false);
+      setIsProcessing(false);
     }
   };
 
-  const handleDownload = () => {
-    let content = transcript;
-    let actionText = actionType === 'transcribe' ? 'transcript' : 'translation';
-    let filename = `${actionText}.txt`;
-
-    if (outputFormat === "text") {
-      filename = `${actionText}_${currentMedia?.title?.replace(/\s+/g, '_') || currentMedia?.name?.replace(/\s+/g, '_') || 'media'}.txt`;
-    } else {
-      filename = `${actionText}.srt`;
-    }
-
-    const blob = new Blob([content], { type: "text/plain" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = filename;
-    link.click();
-  };
-
-  const clearCurrentMedia = () => {
-    setCurrentMedia(null);
-    setMediaType(null);
-    setTranscript("");
-    setLogs([]);
-    setError(null);
-  };
-
+  // --- RENDER ---
   return (
     <Box>
       <Grid container spacing={3}>
-        {/* ==================================== */}
-        {/* ROW 1: Upload (8) and Settings (4) */}
-        {/* ==================================== */}
-
-        {/* Upload Section (8 width) */}
+        {/* --- 1. Add Media Source --- */}
         <Grid item xs={12} lg={8}>
           <Card variant="outlined" sx={commonCardStyle}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Add Media
-              </Typography>
-
-              <FileUploadArea
-                filesToUpload={filesToUpload}
-                setFilesToUpload={setFilesToUpload}
-                isUploading={isUploading}
-                onUpload={handleUpload}
-              />
-
-              <Divider sx={{ my: 2 }}>
-                <Chip label="OR" size="small" />
-              </Divider>
-
-              <Typography variant="body2" gutterBottom>
-                Add YouTube Video
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-                <TextField
-                  size="small"
-                  fullWidth
-                  placeholder="Paste YouTube URL to queue for processing"
-                  value={youtubeInput}
-                  onChange={(e) => setYoutubeInput(e.target.value)}
-                />
-                <Button
-                  variant="contained"
-                  onClick={handleAddToLibrary}
-                  disabled={isUploading || loading || !youtubeInput}
-                >
-                  Queue
-                </Button>
+              <Typography variant="h6" gutterBottom>1. Add Media Source</Typography>
+              <Box sx={{ opacity: isStaging ? 0.5 : 1, pointerEvents: isStaging ? 'none' : 'auto' }}>
+                <FileUploadArea onFileSelect={handleFileSelect} />
+                <Divider sx={{ my: 2 }}><Chip label="OR" size="small" /></Divider>
+                <Typography variant="body2" gutterBottom>Add from YouTube</Typography>
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                  <TextField size="small" fullWidth
+                             placeholder="Paste YouTube URL..." value={youtubeInput}
+                             onChange={(e) => setYoutubeInput(e.target.value)}
+                             onKeyPress={(e) => e.key === 'Enter' && handleAddYoutube()}
+                             disabled={isStaging}
+                  />
+                  <Button variant="contained" onClick={handleAddYoutube} disabled={isStaging || !youtubeInput}>
+                    Add
+                  </Button>
+                </Box>
               </Box>
+              {isStaging && <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', p: 2 }}><CircularProgress /><Typography sx={{ml: 2}}>Preparing preview...</Typography></Box>}
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Model Settings Card (4 width) */}
+        {/* --- 2. Configure Settings --- */}
         <Grid item xs={12} lg={4}>
           <Card variant="outlined" sx={commonCardStyle}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Processing Settings
-              </Typography>
-
-              <FormControl fullWidth size="small" sx={{ mb: 2 }}>
-                <InputLabel>Model Type</InputLabel>
+              <Typography variant="h6" gutterBottom>2. Configure Settings</Typography>
+              <FormControl fullWidth size="small" sx={{ mb: 2 }} disabled={!currentMediaPreview || isProcessing}>
+                <InputLabel>Model</InputLabel>
                 <Select
-                  value={selectedModel}
-                  label="Model Type"
+                  value={selectedModel} label="Model"
                   onChange={(e) => {
                     setSelectedModel(e.target.value);
                     setSelectedSize(modelOptions[e.target.value][0]);
                   }}
-                  disabled={!currentMedia}
                 >
                   <MenuItem value="faster-whisper">Faster Whisper</MenuItem>
                   <MenuItem value="parakeet">Parakeet</MenuItem>
                   <MenuItem value="voxtrol">Voxtrol</MenuItem>
                 </Select>
               </FormControl>
-
-              <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+              <FormControl fullWidth size="small" sx={{ mb: 2 }} disabled={!currentMediaPreview || isProcessing}>
                 <InputLabel>Model Size</InputLabel>
-                <Select
-                  value={selectedSize}
-                  label="Model Size"
-                  onChange={(e) => setSelectedSize(e.target.value)}
-                  disabled={!currentMedia}
-                >
+                <Select value={selectedSize} label="Model Size" onChange={(e) => setSelectedSize(e.target.value)}>
                   {modelOptions[selectedModel].map((size) => (
-                    <MenuItem key={size} value={size}>
-                      {size}
-                    </MenuItem>
+                    <MenuItem key={size} value={size}>{size}</MenuItem>
                   ))}
                 </Select>
               </FormControl>
-
-              <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+              <FormControl fullWidth size="small" sx={{ mb: 2 }} disabled={!currentMediaPreview || isProcessing}>
                 <InputLabel>Output Format</InputLabel>
-                <Select
-                  value={outputFormat}
-                  label="Output Format"
-                  onChange={(e) => setOutputFormat(e.target.value)}
-                  disabled={!currentMedia}
-                >
-                  <MenuItem value="text">Text</MenuItem>
-                  <MenuItem value="srt">SRT Subtitles</MenuItem>
+                <Select value={outputFormat} label="Output Format" onChange={(e) => setOutputFormat(e.target.value)}>
+                  <MenuItem value="text">Text / TXT</MenuItem>
+                  <MenuItem value="srt">Subtitles / SRT</MenuItem>
                 </Select>
               </FormControl>
-
-              <FormControl component="fieldset" sx={{ mb: 2 }}>
-                <Typography variant="body2" gutterBottom>
-                  Action Type
-                </Typography>
-                <RadioGroup
-                  value={actionType}
-                  onChange={(e) => setActionType(e.target.value)}
-                  row
-                >
-                  <FormControlLabel
-                    value="transcribe"
-                    control={<Radio />}
-                    label="Transcribe"
-                    disabled={!currentMedia}
-                  />
-                  <FormControlLabel
-                    value="translate"
-                    control={<Radio />}
-                    label="Translate"
-                    disabled={!currentMedia}
-                  />
+              <FormControl component="fieldset" sx={{ mb: 2 }} disabled={!currentMediaPreview || isProcessing}>
+                <RadioGroup value={actionType} onChange={(e) => setActionType(e.target.value)} row>
+                  <FormControlLabel value="transcribe" control={<Radio size="small" />} label="Transcribe" />
+                  <FormControlLabel value="translate" control={<Radio size="small" />} label="Translate" />
                 </RadioGroup>
               </FormControl>
-
               {actionType === 'translate' && (
-                <FormControl fullWidth size="small" sx={{ mb: 2 }}>
-                  <Autocomplete
-                    options={languages}
-                    getOptionLabel={(option) => option.name}
-                    value={languages.find(lang => lang.name === targetLanguage) || null}
-                    onChange={(event, newValue) => {
-                      setTargetLanguage(newValue ? newValue.name : 'English');
-                    }}
-                    disabled={!currentMedia}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        label="Target Language"
-                        placeholder="Search languages..."
-                        size="small"
-                      />
-                    )}
-                    isOptionEqualToValue={(option, value) => option.name === value.name}
-                  />
-                </FormControl>
+                <Autocomplete
+                  options={languages} getOptionLabel={(option) => option.name}
+                  value={languages.find(lang => lang.name === targetLanguage) || null}
+                  onChange={(event, newValue) => setTargetLanguage(newValue ? newValue.name : 'English')}
+                  disabled={!currentMediaPreview || isProcessing}
+                  renderInput={(params) => <TextField {...params} label="Target Language" size="small" />}
+                  isOptionEqualToValue={(option, value) => option.name === value.name}
+                />
               )}
-
-              <Divider sx={{ my: 2 }} />
-
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                <strong>Faster Whisper:</strong> Fast and accurate, best for most use cases
-              </Typography>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                <strong>Parakeet:</strong> Optimized for long-form content
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                <strong>Voxtrol:</strong> Premium model for highest accuracy
-              </Typography>
             </CardContent>
           </Card>
         </Grid>
 
-        {/* ==================================== */}
-        {/* ROW 2: Media Preview (Full Width) */}
-        {/* ==================================== */}
-        {currentMedia && (
+        {/* --- 3. Process Media (Appears only after media is staged) --- */}
+        {currentMediaPreview && (
           <Grid item xs={12}>
             <Card variant="outlined">
               <CardContent>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                  <Typography variant="h6">
-                    Current Media Preview
-                  </Typography>
-                  <IconButton size="small" onClick={clearCurrentMedia}>
-                    <CloseIcon />
-                  </IconButton>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                  <Typography variant="h6">3. Process Media</Typography>
+                  <IconButton size="small" onClick={clearCurrentMedia} title="Clear media"><CloseIcon /></IconButton>
                 </Box>
-
-                <MediaPreviewCard
-                  media={currentMedia}
-                  mediaType={mediaType}
-                />
-
-                {/* Transcription Action Button */}
+                <MediaPreviewCard media={currentMediaPreview} mediaType={currentMediaPreview.type} />
                 <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
                   <Button
-                    variant="contained"
-                    onClick={handleTranscribe}
-                    disabled={loading}
-                    size="large"
-                    startIcon={actionType === 'transcribe' ? <TranscribeIcon /> : <TranslateIcon />}
-                    sx={{ minWidth: 200 }}
+                    variant="contained" onClick={handleStartProcessing}
+                    disabled={isProcessing || isStaging} size="large"
+                    startIcon={isProcessing ? <CircularProgress size={24} color="inherit" /> : actionType === 'transcribe' ? <TranscribeIcon /> : <TranslateIcon />}
+                    sx={{ minWidth: 240, height: 50, fontSize: '1.1rem' }}
                   >
-                    {loading ? 'Processing...' : (actionType === 'transcribe' ? 'Transcribe Media' : 'Translate Media')}
+                    {isProcessing ? 'Processing...' : `Start ${actionType === 'transcribe' ? 'Transcription' : 'Translation'}`}
                   </Button>
                 </Box>
               </CardContent>
@@ -493,51 +297,24 @@ function UploadTranscribeTab({ showNotification, onUploadSuccess }) {
           </Grid>
         )}
 
-        {/* ==================================== */}
-        {/* ROW 3: Transcript/Logs (Full Width) */}
-        {/* ==================================== */}
-        {transcript && (
+        {/* --- 4. Results --- */}
+        {(transcript || logs.length > 0) && (
           <Grid item xs={12}>
-            <Card variant="outlined">
-              <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                <Tabs value={activeTab} onChange={(e, newValue) => setActiveTab(newValue)}>
-                  <Tab label={actionType === 'transcribe' ? "Transcript" : "Translation"} />
-                  <Tab label="Processing Logs" />
-                </Tabs>
-              </Box>
-
+            <Paper variant="outlined">
+              <Tabs value={activeTab} onChange={(e, newValue) => setActiveTab(newValue)} centered>
+                <Tab label="Result Viewer" id="result-tab-0" />
+                <Tab label="Processing Logs" id="result-tab-1" />
+              </Tabs>
               <TabPanel value={activeTab} index={0}>
-                <>
-                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-                    <Button
-                      variant="contained"
-                      startIcon={<DownloadIcon />}
-                      onClick={handleDownload}
-                    >
-                      Download {outputFormat === "text" ?
-                      (actionType === 'transcribe' ? "Transcript" : "Translation") :
-                      "Subtitles"}
-                    </Button>
-                  </Box>
-
-                  <Paper variant="outlined" sx={{ p: 2, bgcolor: 'grey.50', maxHeight: 400, overflow: 'auto' }}>
-                    {outputFormat === "srt" ? (
-                      <pre style={{ margin: 0, fontFamily: 'inherit', whiteSpace: 'pre-wrap' }}>
-                        {transcript}
-                      </pre>
-                    ) : (
-                      <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                        {transcript}
-                      </Typography>
-                    )}
-                  </Paper>
-                </>
+                {transcript ?
+                  <TranscriptViewer transcript={transcript} outputFormat={outputFormat} actionType={actionType} fileName={currentMediaPreview?.name || 'media'} /> :
+                  <Typography sx={{p:2, color: 'text.secondary'}}>{isProcessing ? "Processing, please wait..." : "No results yet."}</Typography>
+                }
               </TabPanel>
-
               <TabPanel value={activeTab} index={1}>
                 <ProcessingLogs logs={logs} />
               </TabPanel>
-            </Card>
+            </Paper>
           </Grid>
         )}
       </Grid>
@@ -545,5 +322,4 @@ function UploadTranscribeTab({ showNotification, onUploadSuccess }) {
   );
 }
 
-// Export UploadTranscribeTab
 export default UploadTranscribeTab;

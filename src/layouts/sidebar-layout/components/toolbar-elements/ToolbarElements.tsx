@@ -18,8 +18,8 @@ export const ToolbarElements = () => {
           endAdornment: <Search sx={{ color: 'grey.500' }} />,
         }}
       />
-      <Notifications />
-      <UserMenu user={user} />
+      {/*<Notifications />*/}
+      {/*<UserMenu user={user} />*/}
     </Stack>
   );
 };

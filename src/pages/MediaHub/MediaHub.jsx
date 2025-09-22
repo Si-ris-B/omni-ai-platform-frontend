@@ -1,4 +1,3 @@
-// src/pages/MediaHub.jsx
 import React, { useState } from 'react';
 import {
   Box,
@@ -21,7 +20,7 @@ function TabPanel({ children, value, index, ...other }) {
       aria-labelledby={`media-hub-tab-${index}`}
       {...other}
     >
-      {value === index && <Box sx={{ py: 3 }}>{children}</Box>}
+      {value === index && <Box sx={{ py: 2, px: 1 }}>{children}</Box>}
     </div>
   );
 }
@@ -44,7 +43,7 @@ function MediaHub() {
   };
 
   return (
-    <Container maxWidth="xl" sx={{ py: 2 }}>
+    <Container maxWidth={false} sx={{ py: 1, px: 2 }}>
       <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 600 }}>
         Media Hub
       </Typography>
@@ -58,8 +57,14 @@ function MediaHub() {
         </Alert>
       )}
 
-      <Paper sx={{ width: '100%' }}>
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <Paper variant="outlined" sx={{
+        width: '100%',
+        borderWidth: '2px',
+        maxWidth: 2000,
+        margin: '0 auto',
+        p: 1 // Added padding to the main Paper component
+      }}>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', px: 1}}> {/* Added horizontal padding */}
           <Tabs value={activeTab} onChange={handleTabChange} aria-label="media hub tabs">
             <Tab label="Upload & Transcribe" />
             <Tab label="Media Library" />

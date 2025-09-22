@@ -10,26 +10,12 @@ import {
   PlayArrow,
   Pause,
   Audiotrack,
-  Videocam,
   OndemandVideo
 } from '@mui/icons-material';
-
-/**
- * Extracts the YouTube ID from various URL formats.
- * @param {string} url
- * @returns {string | null}
- */
-const getYouTubeId = (url) => {
-  if (!url) return null;
-  const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
-  const match = url.match(regExp);
-  return (match && match[1].length === 11) ? match[1] : null;
-};
 
 const getYouTubeEmbedUrl = (videoId) => {
   return `https://www.youtube.com/embed/${videoId}`;
 };
-
 
 const PreviewWrapper = ({ children, sx = {} }) => (
   <Box
@@ -42,7 +28,6 @@ const PreviewWrapper = ({ children, sx = {} }) => (
       justifyContent: 'center',
       overflow: 'hidden',
       borderRadius: 1,
-      // Styling for nested media elements
       '& img, & video, & iframe': {
         width: '100%',
         height: '100%',
@@ -70,16 +55,11 @@ function MediaPreviewCard({ media, mediaType }) {
   };
 
   const renderPreviewContent = () => {
-    // Mocked URLs for demonstration, assuming the media object now includes a 'url' property for uploaded files.
-    const mediaUrl = media.url ||
-      (mediaType === 'audio' ? 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' :
-        mediaType === 'video' ? 'https://www.w3schools.com/html/mov_bbb.mp4' : null);
-
     switch (mediaType) {
       case 'video':
         return (
           <PreviewWrapper>
-            <video src={mediaUrl} controls />
+            <video src={media.url} controls />
           </PreviewWrapper>
         );
 
@@ -87,12 +67,11 @@ function MediaPreviewCard({ media, mediaType }) {
         return (
           <PreviewWrapper sx={{ height: 'auto', p: 2, flexDirection: 'column' }}>
             <Box sx={{ width: '100%' }}>
-              {/* Wavesurfer Player Integration */}
               <WavesurferPlayer
                 height={100}
-                waveColor="#90caf9" // Light Blue
-                progressColor="#1976d2" // Primary Blue
-                url={mediaUrl}
+                waveColor="#90caf9"
+                progressColor="#1976d2"
+                url={media.url} // This now receives the real blob URL
                 onReady={onReady}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
@@ -112,9 +91,7 @@ function MediaPreviewCard({ media, mediaType }) {
         );
 
       case 'youtube':
-        // For YouTube, media.id is the video ID (set in handleAddToLibrary)
-        const videoId = media.id;
-        const youtubeEmbedUrl = videoId ? getYouTubeEmbedUrl(videoId) : null;
+        const youtubeEmbedUrl = media.id ? getYouTubeEmbedUrl(media.id) : null;
         return (
           <PreviewWrapper>
             {youtubeEmbedUrl ? (
@@ -163,5 +140,4 @@ function MediaPreviewCard({ media, mediaType }) {
   );
 }
 
-// Export MediaPreviewCard to be used in UploadTranscribeTab
 export default MediaPreviewCard;

@@ -45,13 +45,13 @@ export const Logo = ({ invertImage }: Params) => {
         cursor: 'pointer',
         '&:hover': { opacity: 0.8 },
       }}
-      onClick={() => navigate(routes.dashboard)}
+      onClick={() => navigate(routes.uploads)}
       component={'a'}
     >
       <LogoImgContainer invertImage={invertImage}>
         <LogoImg component={'img'} src={logo} alt={''} />
       </LogoImgContainer>
-      <LogoText component={'h1'}>DevFoxUI</LogoText>
+      <LogoText component={'h1'}>Omni AI Platform</LogoText>
     </Box>
   );
 };

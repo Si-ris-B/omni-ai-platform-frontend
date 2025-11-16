@@ -1,49 +1,19 @@
+// FILE: src/services/containerService.js
+
 import apiClient from './apiClient.jsx';
 
 // Define the API path for the generic container management feature
 const CONTAINER_API_PATH = '/api/v1/containers';
+const STT_API_PATH = '/api/v1/stt';
 
 const containerService = {
-  /**
-   * Fetches the status of a specific container by its name.
-   * @param {string} containerName - The exact name of the container.
-   */
+  // --- EXISTING CONTAINER METHODS ---
   getContainerStatus: (containerName) => {
     return apiClient.get(`${CONTAINER_API_PATH}/${containerName}/status/`);
   },
-
-  /**
-   * Sends a command to start or stop a container.
-   * @param {string} containerName - The exact name of the container.
-   * @param {'start' | 'stop'} action - The action to perform.
-   */
   controlContainer: (containerName, action) => {
-    // The backend endpoint is generic and expects the name in the payload
-    return apiClient.post(`${CONTAINER_API_PATH}/control/`, {
-      service_name: containerName, // The backend serializer field is 'service_name'
-      action: action,
-    });
+    return apiClient.post(`${CONTAINER_API_PATH}/control/`, { service_name: containerName, action: action });
   },
-
-  /**
-   * (Advanced) Creates an EventSource for real-time status updates.
-   * This connects to the StreamingHttpResponse endpoint on the backend.
-   * @param {string} containerName - The exact name of the container.
-   * @returns {EventSource} A configured EventSource instance.
-   */
-  getStatusStream: (containerName) => {
-    // Note: We construct the URL with the apiClient's baseURL, but EventSource is a browser API, not an axios call.
-    const baseURL = apiClient.defaults.baseURL || '';
-    const streamUrl = `${baseURL}${CONTAINER_API_PATH}/${containerName}/status-stream/`;
-
-    console.log(`[SSE] Connecting to status stream: ${streamUrl}`);
-    return new EventSource(streamUrl);
-  },
-
-  /**
-   * NEW METHOD: Fetches external services list from Django backend
-   * @param {string} serviceType - Optional filter by service type (e.g., 'stt')
-   */
   getExternalServices: (serviceType = null) => {
     const params = {};
     if (serviceType) {
@@ -52,13 +22,39 @@ const containerService = {
     return apiClient.get(`${CONTAINER_API_PATH}/services/`, { params });
   },
 
+  // --- EXISTING SETTINGS METHODS ---
+  getTranscriptionSettings: () => {
+    return apiClient.get(`${STT_API_PATH}/settings/transcription/`);
+  },
+  updateTranscriptionSettings: (settings) => {
+    return apiClient.put(`${STT_API_PATH}/settings/transcription/`, settings);
+  },
+  getModelSettings: (serviceName) => {
+    return apiClient.get(`${STT_API_PATH}/settings/model/${serviceName}/`);
+  },
+  updateModelSettings: (serviceName, settings) => {
+    return apiClient.put(`${STT_API_PATH}/settings/model/${serviceName}/`, settings);
+  },
+
+  // --- NEWLY ADDED METHODS FOR MODEL CONTROL ---
+
   /**
-   * NEW METHOD: Fetches STT service status using the STT-specific endpoint
-   * @param {string} serviceName - The machine name of the STT service
+   * Fetches the application-level status from the STT service itself
+   * (e.g., if the model is loaded).
+   * @param {string} serviceName - The machine_name of the service.
    */
   getSTTServiceStatus: (serviceName) => {
-    return apiClient.get(`/api/v1/stt/${serviceName}/status/`);
-  }
+    return apiClient.get(`${STT_API_PATH}/${serviceName}/status/`);
+  },
+
+  /**
+   * Sends a command to load or unload the model on the STT service.
+   * @param {string} serviceName - The machine_name of the service.
+   * @param {'load' | 'unload'} action - The action to perform.
+   */
+  controlSTTModel: (serviceName, action) => {
+    return apiClient.post(`${STT_API_PATH}/${serviceName}/model/${action}/`);
+  },
 };
 
 export default containerService;

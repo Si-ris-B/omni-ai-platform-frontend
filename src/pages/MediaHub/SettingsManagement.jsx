@@ -1,1089 +1,314 @@
-import React, { useState, useEffect } from 'react';
+// FILE: src/pages/MediaHub/SettingsManagement.jsx
+
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Switch,
-  Avatar,
-  Chip,
-  Grid,
-  LinearProgress,
-  Alert,
-  Tabs,
-  Tab,
-  Divider,
-  TextField,
-  Slider,
-  FormControlLabel,
-  Button,
-  IconButton,
-  Tooltip,
-  styled,
-  Paper,
-  Stack,
-  alpha,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  Select,
-  MenuItem,
-  InputLabel,
-  FormControl
+  Box, Typography, Tabs, Tab, LinearProgress, Alert, Button, Paper, Grid,
+  FormControl, InputLabel, Select, MenuItem, TextField, Switch, FormControlLabel,
+  Tooltip, Accordion, AccordionSummary, AccordionDetails, Slider, Chip
 } from '@mui/material';
 import {
-  CheckCircle as CheckCircleIcon,
-  PowerSettingsNew as PowerSettingsNewIcon,
-  Storage as StorageIcon,
-  Settings as SettingsIcon,
-  Info as InfoIcon,
-  Refresh as RefreshIcon,
-  Save as SaveIcon,
-  Computer as ComputerIcon,
-  Security as SecurityIcon,
-  NetworkCheck as NetworkIcon,
-  Link as LinkIcon,
-  PlayArrow as PlayIcon,
-  Stop as StopIcon,
-  ExpandMore as ExpandMoreIcon,
-  Mic as MicIcon,
-  Hearing as HearingIcon
+  Storage as StorageIcon, Mic as MicIcon, Save as SaveIcon,
+  Refresh as RefreshIcon, Info as InfoIcon, ExpandMore as ExpandMoreIcon,
+  Dns as DnsIcon, Settings as SettingsIcon, CheckCircle as CheckCircleIcon,
+  PowerSettingsNew as PowerSettingsNewIcon
 } from '@mui/icons-material';
-import containerService from '../../services/containerService'; // Fixed import
 
-// Styled components
-const StatisticCard = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(2),
-  borderRadius: theme.shape.borderRadius,
-  backgroundColor: theme.palette.background.default,
-  variant: 'outlined',
-}));
+import containerService from '../../services/containerService';
+import { languages } from './languages';
+import ServerCard from './ServerCard';
 
-const SectionTitle = styled(Typography)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  marginBottom: theme.spacing(2),
-  color: theme.palette.primary.main,
-  '& svg': {
-    marginRight: theme.spacing(1)
-  }
-}));
+// --- CHILD COMPONENTS FOR SETTINGS ---
 
-// Sophisticated Toggle Button Component
-const ServiceToggleButton = styled(Button)(({ theme, active }) => ({
-  borderRadius: 20,
-  padding: '6px 16px',
-  minWidth: 120,
-  fontWeight: 600,
-  textTransform: 'none',
-  transition: 'all 0.3s ease',
-  border: `2px solid ${active ? theme.palette.success.main : theme.palette.grey[400]}`,
-  backgroundColor: active ? alpha(theme.palette.success.main, 0.1) : alpha(theme.palette.grey[400], 0.1),
-  color: active ? theme.palette.success.dark : theme.palette.grey[700],
-  '&:hover': {
-    backgroundColor: active ? alpha(theme.palette.success.main, 0.2) : alpha(theme.palette.grey[400], 0.2),
-    borderColor: active ? theme.palette.success.dark : theme.palette.grey[600],
-  },
-  '& .MuiButton-startIcon': {
-    transition: 'transform 0.3s ease',
-    transform: active ? 'rotate(360deg)' : 'rotate(0deg)',
-  },
-  '&.Mui-disabled': {
-    border: `2px solid ${theme.palette.grey[300]}`,
-    backgroundColor: alpha(theme.palette.grey[300], 0.1),
-    color: theme.palette.grey[500],
-  }
-}));
+const TabPanel = ({ children, value, index }) => (
+  <div role="tabpanel" hidden={value !== index}>
+    {value === index && <Box sx={{ pt: 3 }}>{children}</Box>}
+  </div>
+);
 
-const TabPanel = (props) => {
-  const { children, value, index, ...other } = props;
-  return (
-    <div
-      role="tabpanel"
-      hidden={value !== index}
-      id={`settings-tabpanel-${index}`}
-      aria-labelledby={`settings-tab-${index}`}
-      {...other}
-    >
-      {value === index && <Box sx={{ pt: 3 }}>{children}</Box>}
-    </div>
-  );
-};
+const ModelSettingsCard = ({ settings, setSettings, onSave, onToggleModel, modelStatus, isLoading }) => {
+  if (!settings) return <LinearProgress sx={{ mt: 2 }} />;
 
-// Improved Server Card Component with sophisticated toggle
-const ServerCard = ({ server, onToggle, loading = false, error = false }) => {
-  const isRunning = server.status === 'running';
-  const isFound = server.status !== 'not_found';
-  const canToggle = isFound && !loading; // Allow toggling when service is found and not loading
-
-  const handleToggle = () => {
-    onToggle(server.container_name, !isRunning);
+  const handleChange = (field, value) => {
+    setSettings(prev => ({ ...prev, [field]: value }));
   };
 
-  return (
-    <Card variant="outlined" sx={{ mb: 3, boxShadow: 3, borderRadius: 2 }}>
-      <CardContent>
-        {/* Header Section */}
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Avatar
-              sx={{
-                width: 56,
-                height: 56,
-                bgcolor: isRunning ? 'success.light' : 'grey.300',
-                mr: 2
-              }}
-            >
-              <StorageIcon sx={{ color: isRunning ? 'success.dark' : 'grey.600' }} />
-            </Avatar>
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
-                {server.display_name || server.machine_name}
-              </Typography>
-              <Typography variant="body2" color="textSecondary">
-                {server.description || 'Service Container'}
-              </Typography>
-            </Box>
-          </Box>
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <Chip
-              label={server.status.replace('_', ' ').toUpperCase()}
-              color={isRunning ? 'success' : (isFound ? 'default' : 'error')}
-              size="small"
-              sx={{ mb: 1 }}
-            />
-            <ServiceToggleButton
-              active={isRunning ? 1 : 0}
-              onClick={handleToggle}
-              disabled={!canToggle}
-              startIcon={isRunning ? <StopIcon /> : <PlayIcon />}
-              variant="outlined"
-            >
-              {isRunning ? 'Stop' : 'Start'}
-            </ServiceToggleButton>
-          </Box>
-        </Box>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            Error communicating with server
-          </Alert>
-        )}
-
-        {/* Main Content Grid */}
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <StatisticCard elevation={0} sx={{ height: '100%' }}>
-              <Typography variant="body2" color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
-                Service Details
-              </Typography>
-              <Stack spacing={1} sx={{ mt: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
-                    Machine Name:
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {server.machine_name}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
-                    Container:
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {server.container_name}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 100 }}>
-                    Container ID:
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {server.container_id ? `${server.container_id.substring(0, 12)}...` : 'N/A'}
-                  </Typography>
-                </Box>
-              </Stack>
-            </StatisticCard>
-          </Grid>
-
-          <Grid item xs={12} md={6}>
-            <StatisticCard elevation={0} sx={{ height: '100%' }}>
-              <Typography variant="body2" color="textSecondary" gutterBottom sx={{ fontWeight: 500 }}>
-                Service Information
-              </Typography>
-              <Stack spacing={1} sx={{ mt: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
-                    URL:
-                  </Typography>
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <LinkIcon sx={{ fontSize: 16, mr: 0.5, color: 'text.secondary' }} />
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {server.service_url || 'N/A'}
-                    </Typography>
-                  </Box>
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
-                    Type:
-                  </Typography>
-                  <Chip
-                    label={server.service_type?.toUpperCase() || 'N/A'}
-                    size="small"
-                    variant="outlined"
-                    sx={{ height: 20 }}
-                  />
-                </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Typography variant="body2" color="textSecondary" sx={{ minWidth: 80 }}>
-                    Default:
-                  </Typography>
-                  <Chip
-                    label={server.is_default ? 'YES' : 'NO'}
-                    size="small"
-                    color={server.is_default ? 'success' : 'default'}
-                    sx={{ height: 20 }}
-                  />
-                </Box>
-              </Stack>
-            </StatisticCard>
-          </Grid>
-        </Grid>
-      </CardContent>
-    </Card>
-  );
-};
-
-// Whisper Model Settings Component
-const WhisperModelSettings = ({ service }) => {
-  const [modelInfo, setModelInfo] = useState(null);
-  const [isModelLoaded, setIsModelLoaded] = useState(false);
-
-  useEffect(() => {
-    // Mock data initialization
-    const mockData = {
-      model_size_or_path: "distil-large-v3",
-      device: "auto",
-      device_index: [0, 1, 2],
-      compute_type: "float16",
-      cpu_threads: 12,
-      num_workers: 6,
-    };
-    setModelInfo(mockData);
-  }, [service]);
-
-  const handleToggleLoad = (event) => {
-    setIsModelLoaded(event.target.checked);
-    console.log(event.target.checked ? "Loading model..." : "Unloading model...");
-  };
-
-  if (!modelInfo) {
-    return (
-      <Box sx={{ textAlign: 'center', p: 3 }}>
-        <LinearProgress />
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Loading model information...
-        </Typography>
-      </Box>
-    );
-  }
+  const isModelLoaded = modelStatus === 'model_loaded';
 
   return (
-    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
-        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <HearingIcon sx={{ mr: 1, color: 'primary.main' }} />
-          <Typography variant="h6">Whisper Model Configuration</Typography>
-        </Box>
+    <Accordion defaultExpanded>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <DnsIcon sx={{ mr: 1, color: 'text.secondary' }} />
+        <Typography>Model Configuration</Typography>
       </AccordionSummary>
       <AccordionDetails>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <Paper variant="outlined" sx={{ p: 2, mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box>
+            <Typography variant="body2" color="text.secondary">Model Status</Typography>
             <Chip
               icon={isModelLoaded ? <CheckCircleIcon /> : <PowerSettingsNewIcon />}
-              label={isModelLoaded ? 'Loaded' : 'Unloaded'}
-              color={isModelLoaded ? 'success' : 'error'}
-              sx={{ mr: 1 }}
-            />
-            <Switch
-              checked={isModelLoaded}
-              onChange={handleToggleLoad}
-              color="primary"
+              label={modelStatus ? modelStatus.replace(/_/g, ' ') : 'Unknown'}
+              color={isModelLoaded ? 'success' : (modelStatus === 'unavailable' ? 'error' : 'default')}
+              size="small"
             />
           </Box>
-        </Box>
-
+          <FormControlLabel
+            control={<Switch checked={isModelLoaded} onChange={(e) => onToggleModel(e.target.checked)} disabled={isLoading || modelStatus === 'unavailable'} />}
+            label={isModelLoaded ? "Unload Model" : "Load Model"}
+          />
+        </Paper>
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Model"
-              value={modelInfo.model_size_or_path}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <TextField fullWidth label="Model Size or Path" value={settings.model_size_or_path || ''} onChange={(e) => handleChange('model_size_or_path', e.target.value)} size="small" helperText="e.g., 'base.en', 'openai/whisper-large-v3'" />
           </Grid>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Device"
-              value={modelInfo.device}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <FormControl fullWidth size="small">
+              <InputLabel>Device</InputLabel>
+              <Select value={settings.device || 'auto'} label="Device" onChange={(e) => handleChange('device', e.target.value)}>
+                <MenuItem value="auto">Auto</MenuItem>
+                <MenuItem value="cuda">CUDA (GPU)</MenuItem>
+                <MenuItem value="cpu">CPU</MenuItem>
+              </Select>
+            </FormControl>
           </Grid>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="GPU IDs"
-              value={modelInfo.device_index.join(', ')}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <FormControl fullWidth size="small">
+              <InputLabel>Compute Type (Precision)</InputLabel>
+              <Select value={settings.compute_type || 'default'} label="Compute Type (Precision)" onChange={(e) => handleChange('compute_type', e.target.value)}>
+                {['default', 'auto', 'int8', 'int8_float16', 'float16', 'float32'].map(v => <MenuItem key={v} value={v}>{v}</MenuItem>)}
+              </Select>
+            </FormControl>
           </Grid>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Precision"
-              value={modelInfo.compute_type}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <TextField fullWidth label="GPU Device Indices" value={settings.device_index || '0'} onChange={(e) => handleChange('device_index', e.target.value)} size="small" helperText="Comma-separated, e.g., 0,1" />
           </Grid>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="CPU Threads"
-              value={modelInfo.cpu_threads}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <TextField fullWidth label="CPU Threads" type="number" value={settings.cpu_threads === 0 ? '' : settings.cpu_threads || ''} onChange={(e) => handleChange('cpu_threads', Number(e.target.value))} size="small" placeholder="0 for auto" />
           </Grid>
           <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Workers"
-              value={modelInfo.num_workers}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
+            <TextField fullWidth label="Number of Workers" type="number" value={settings.num_workers || 1} onChange={(e) => handleChange('num_workers', Number(e.target.value))} size="small" />
           </Grid>
         </Grid>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+          <Button variant="contained" startIcon={<SaveIcon />} onClick={onSave} disabled={isLoading}>
+            Save Model Settings
+          </Button>
+        </Box>
       </AccordionDetails>
     </Accordion>
   );
 };
 
-// Parakeet Model Settings Component
-const ParakeetModelSettings = ({ service }) => {
-  const [modelInfo, setModelInfo] = useState(null);
+const TranscriptionSettingsCard = ({ settings, setSettings, onSave, isLoading }) => {
+  if (!settings) return <LinearProgress sx={{ mt: 2 }} />;
 
-  useEffect(() => {
-    // Mock data initialization
-    const mockData = {
-      model_name: "parakeet_en_small",
-      device: "cuda",
-      precision: "fp16",
-      max_batch_size: 8,
-    };
-    setModelInfo(mockData);
-  }, [service]);
-
-  if (!modelInfo) {
-    return (
-      <Box sx={{ textAlign: 'center', p: 3 }}>
-        <LinearProgress />
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Loading model information...
-        </Typography>
-      </Box>
-    );
-  }
-
-  return (
-    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
-        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <MicIcon sx={{ mr: 1, color: 'primary.main' }} />
-          <Typography variant="h6">Parakeet Model Configuration</Typography>
-        </Box>
-      </AccordionSummary>
-      <AccordionDetails>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Model Name"
-              value={modelInfo.model_name}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Device"
-              value={modelInfo.device}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Precision"
-              value={modelInfo.precision}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Max Batch Size"
-              value={modelInfo.max_batch_size}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-        </Grid>
-      </AccordionDetails>
-    </Accordion>
-  );
-};
-
-// Voxtral Model Settings Component
-const VoxtralModelSettings = ({ service }) => {
-  const [modelInfo, setModelInfo] = useState(null);
-
-  useEffect(() => {
-    // Mock data initialization
-    const mockData = {
-      model_version: "voxtral-v2",
-      language_support: "multi",
-      beam_size: 5,
-      temperature: 0.7,
-    };
-    setModelInfo(mockData);
-  }, [service]);
-
-  if (!modelInfo) {
-    return (
-      <Box sx={{ textAlign: 'center', p: 3 }}>
-        <LinearProgress />
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Loading model information...
-        </Typography>
-      </Box>
-    );
-  }
-
-  return (
-    <Accordion defaultExpanded sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
-        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <StorageIcon sx={{ mr: 1, color: 'primary.main' }} />
-          <Typography variant="h6">Voxtral Model Configuration</Typography>
-        </Box>
-      </AccordionSummary>
-      <AccordionDetails>
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Model Version"
-              value={modelInfo.model_version}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Language Support"
-              value={modelInfo.language_support}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Beam Size"
-              value={modelInfo.beam_size}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Temperature"
-              value={modelInfo.temperature}
-              InputProps={{
-                readOnly: true,
-              }}
-              variant="outlined"
-              size="small"
-            />
-          </Grid>
-        </Grid>
-      </AccordionDetails>
-    </Accordion>
-  );
-};
-
-// Advanced Settings Component for STT Services
-const SttAdvancedSettings = ({ service }) => {
-  const [settings, setSettings] = useState({
-    autoRestart: service.auto_restart || true,
-    maxMemory: service.max_memory || 4096,
-    logLevel: service.log_level || 'info',
-    timeout: service.timeout || 30,
-    enableMonitoring: service.enable_monitoring || true,
-    maxConnections: service.max_connections || 100,
-    sslEnabled: service.ssl_enabled || false,
-    cacheSize: service.cache_size || 512
-  });
-
-  const handleSettingChange = (name, value) => {
-    setSettings(prev => ({
-      ...prev,
-      [name]: value
-    }));
+  const handleChange = (field, value) => {
+    setSettings(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSave = () => {
-    console.log("Settings saved for", service.machine_name, ":", settings);
-    // Here you would typically send the settings to your backend
+  const handleSliderChange = (field, value) => {
+    setSettings(prev => ({ ...prev, [field]: parseFloat(value) }));
   };
 
   return (
-    <Accordion sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-      <AccordionSummary
-        expandIcon={<ExpandMoreIcon />}
-        sx={{ backgroundColor: 'background.paper', borderRadius: '8px 8px 0 0' }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <SettingsIcon sx={{ mr: 1, color: 'primary.main' }} />
-          <Typography variant="h6">Advanced Settings</Typography>
-        </Box>
+    <Accordion defaultExpanded>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <SettingsIcon sx={{ mr: 1, color: 'text.secondary' }} />
+        <Typography>Global Transcription Parameters</Typography>
       </AccordionSummary>
       <AccordionDetails>
         <Grid container spacing={3}>
-          <Grid item xs={12}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.autoRestart}
-                  onChange={(e) => handleSettingChange('autoRestart', e.target.checked)}
-                  color="primary"
-                />
-              }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  Auto-restart on failure
-                  <Tooltip title="Automatically restart the server if it crashes">
-                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                  </Tooltip>
-                </Box>
-              }
-            />
-          </Grid>
+          <Grid item xs={12} md={6}><FormControl fullWidth size="small"><InputLabel>Language</InputLabel><Select value={settings.language || ''} label="Language" onChange={(e) => handleChange('language', e.target.value)}>{languages.map(lang => <MenuItem key={lang.code} value={lang.code}>{lang.name}</MenuItem>)}</Select></FormControl></Grid>
+          <Grid item xs={12} md={6}><FormControl fullWidth size="small"><InputLabel>Task</InputLabel><Select value={settings.task || 'transcribe'} label="Task" onChange={(e) => handleChange('task', e.target.value)}><MenuItem value="transcribe">Transcribe</MenuItem><MenuItem value="translate">Translate to English</MenuItem></Select></FormControl></Grid>
+          <Grid item xs={12} md={6}><TextField fullWidth multiline rows={2} label="Initial Prompt" value={settings.initial_prompt || ''} onChange={(e) => handleChange('initial_prompt', e.target.value)} size="small" helperText="Optional text to provide as context." /></Grid>
+          <Grid item xs={12} md={6}><FormControlLabel control={<Switch checked={settings.word_timestamps || false} onChange={(e) => handleChange('word_timestamps', e.target.checked)} />} label="Word-level Timestamps" /><FormControlLabel control={<Switch checked={settings.vad_filter || false} onChange={(e) => handleChange('vad_filter', e.target.checked)} />} label="VAD Filter" /><FormControlLabel control={<Switch checked={settings.condition_on_previous_text || false} onChange={(e) => handleChange('condition_on_previous_text', e.target.checked)} />} label="Condition on Previous Text" /></Grid>
 
-          <Grid item xs={12}>
-            <Typography gutterBottom>
-              Maximum Memory (MB): {settings.maxMemory}
-            </Typography>
-            <Slider
-              value={settings.maxMemory}
-              onChange={(e, value) => handleSettingChange('maxMemory', value)}
-              valueLabelDisplay="auto"
-              step={256}
-              marks
-              min={512}
-              max={8192}
-            />
-          </Grid>
+          <Grid item xs={12}><Typography variant="overline" color="text.secondary">Advanced Decoding Options</Typography></Grid>
 
-          <Grid item xs={12} md={6}>
-            <TextField
-              select
-              fullWidth
-              label="Log Level"
-              value={settings.logLevel}
-              onChange={(e) => handleSettingChange('logLevel', e.target.value)}
-              variant="outlined"
-              SelectProps={{
-                native: true,
-              }}
-            >
-              {['debug', 'info', 'warning', 'error', 'critical'].map(option => (
-                <option key={option} value={option}>
-                  {option.charAt(0).toUpperCase() + option.slice(1)}
-                </option>
-              ))}
-            </TextField>
-          </Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="Beam Size" type="number" InputProps={{ inputProps: { min: 0 } }} value={settings.beam_size || 5} onChange={(e) => handleChange('beam_size', Number(e.target.value))} size="small" /></Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="Best Of" type="number" InputProps={{ inputProps: { min: 0 } }} value={settings.best_of || 5} onChange={(e) => handleChange('best_of', Number(e.target.value))} size="small" /></Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="Patience" type="number" InputProps={{ inputProps: { step: "0.1", min: 0 } }} value={settings.patience || 1.0} onChange={(e) => handleChange('patience', parseFloat(e.target.value))} size="small" /></Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="Length Penalty" type="number" InputProps={{ inputProps: { step: "0.1", min: 0 } }} value={settings.length_penalty || 1.0} onChange={(e) => handleChange('length_penalty', parseFloat(e.target.value))} size="small" /></Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="Repetition Penalty" type="number" InputProps={{ inputProps: { step: "0.1", min: 0 } }} value={settings.repetition_penalty || 1.0} onChange={(e) => handleChange('repetition_penalty', parseFloat(e.target.value))} size="small" /></Grid>
+          <Grid item xs={6} md={3}><TextField fullWidth label="No Repeat N-gram Size" type="number" InputProps={{ inputProps: { min: 0 } }} value={settings.no_repeat_ngram_size || 0} onChange={(e) => handleChange('no_repeat_ngram_size', Number(e.target.value))} size="small" /></Grid>
 
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Timeout (seconds)"
-              type="number"
-              value={settings.timeout}
-              onChange={(e) => handleSettingChange('timeout', parseInt(e.target.value))}
-              variant="outlined"
-              inputProps={{
-                min: 5,
-                max: 300
-              }}
-            />
-          </Grid>
+          <Grid item xs={12}><Typography variant="overline" color="text.secondary">Thresholds</Typography></Grid>
 
-          <Grid item xs={12}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.enableMonitoring}
-                  onChange={(e) => handleSettingChange('enableMonitoring', e.target.checked)}
-                  color="primary"
-                />
-              }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  Enable Detailed Monitoring
-                  <Tooltip title="Collect additional performance metrics">
-                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                  </Tooltip>
-                </Box>
-              }
-            />
-          </Grid>
-
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Maximum Connections"
-              type="number"
-              value={settings.maxConnections}
-              onChange={(e) => handleSettingChange('maxConnections', parseInt(e.target.value))}
-              variant="outlined"
-              inputProps={{
-                min: 1,
-                max: 1000
-              }}
-            />
-          </Grid>
-
-          <Grid item xs={12} md={6}>
-            <TextField
-              fullWidth
-              label="Cache Size (MB)"
-              type="number"
-              value={settings.cacheSize}
-              onChange={(e) => handleSettingChange('cacheSize', parseInt(e.target.value))}
-              variant="outlined"
-              inputProps={{
-                min: 0,
-                max: 2048
-              }}
-            />
-          </Grid>
-
-          <Grid item xs={12}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={settings.sslEnabled}
-                  onChange={(e) => handleSettingChange('sslEnabled', e.target.checked)}
-                  color="primary"
-                />
-              }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                  Enable SSL Encryption
-                  <Tooltip title="Secure connections with SSL/TLS encryption">
-                    <InfoIcon sx={{ fontSize: 16, ml: 1 }} />
-                  </Tooltip>
-                </Box>
-              }
-            />
-          </Grid>
-
-          <Grid item xs={12}>
-            <Box sx={{ textAlign: 'right' }}>
-              <Button
-                variant="contained"
-                startIcon={<SaveIcon />}
-                onClick={handleSave}
-                size="large"
-              >
-                Save Settings
-              </Button>
-            </Box>
-          </Grid>
+          <Grid item xs={12} md={3}><Typography gutterBottom>Temperature: {settings.temperature}</Typography><Slider value={settings.temperature || 0} onChange={(e,v) => handleSliderChange('temperature', v)} step={0.1} min={0} max={1.0} valueLabelDisplay="auto"/></Grid>
+          <Grid item xs={12} md={3}><Typography gutterBottom>Compression Ratio: {settings.compression_ratio_threshold}</Typography><Slider value={settings.compression_ratio_threshold || 2.4} onChange={(e,v) => handleSliderChange('compression_ratio_threshold', v)} step={0.1} min={0} max={5} valueLabelDisplay="auto"/></Grid>
+          <Grid item xs={12} md={3}><Typography gutterBottom>Log Probability: {settings.log_prob_threshold}</Typography><Slider value={settings.log_prob_threshold || -1.0} onChange={(e,v) => handleSliderChange('log_prob_threshold', v)} step={0.1} min={-5} max={0} valueLabelDisplay="auto"/></Grid>
+          <Grid item xs={12} md={3}><Typography gutterBottom>No Speech: {settings.no_speech_threshold}</Typography><Slider value={settings.no_speech_threshold || 0.6} onChange={(e,v) => handleSliderChange('no_speech_threshold', v)} step={0.05} min={0} max={1} valueLabelDisplay="auto"/></Grid>
         </Grid>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+          <Button variant="contained" startIcon={<SaveIcon />} onClick={onSave} disabled={isLoading}>
+            Save Global Settings
+          </Button>
+        </Box>
       </AccordionDetails>
     </Accordion>
   );
 };
 
-// Main Settings Management Component
-const SettingsManagement = () => {
-  const [servers, setServers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [streamError, setStreamError] = useState(false);
-  const [activeTab, setActiveTab] = useState(0);
-  const [selectedSttService, setSelectedSttService] = useState('');
-  const [sseConnections, setSseConnections] = useState({});
+const ServiceManagementTab = ({ services, onToggle, isLoading }) => (
+  <Box>
+    {isLoading && services.length === 0 ? <LinearProgress /> :
+      services.length > 0 ? (
+        services.map(server => (
+          <ServerCard key={server.machine_name} server={server} onToggle={onToggle} loading={isLoading} />
+        ))
+      ) : (
+        <Typography color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>No services found.</Typography>
+      )}
+  </Box>
+);
 
-  // Fetch STT services from API
+const SttConfigurationTab = ({ sttServices, showNotification }) => {
+  const [selectedService, setSelectedService] = useState(null);
+  const [modelSettings, setModelSettings] = useState(null);
+  const [transcriptionSettings, setTranscriptionSettings] = useState(null);
+  const [modelStatus, setModelStatus] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
+
   useEffect(() => {
-    const fetchServices = async () => {
+    const fetchGlobalSettings = async () => {
       try {
-        setLoading(true);
-        const response = await containerService.getExternalServices('stt');
-        const services = response.data;
-
-        // Initialize servers with default status
-        const initialServers = services.map(service => ({
-          ...service,
-          status: 'unknown',
-          container_id: null,
-          image: null
-        }));
-
-        setServers(initialServers);
-
-        // Set default selected service if available
-        if (services.length > 0) {
-          setSelectedSttService(services[0].container_name);
-        }
-
-        // Fetch status for each service
-        services.forEach(service => {
-          fetchServiceStatus(service.container_name);
-          setupStatusStream(service.container_name);
-        });
-      } catch (error) {
-        console.error('Error fetching services:', error);
-        setLoading(false);
-      }
+        const response = await containerService.getTranscriptionSettings();
+        setTranscriptionSettings(response.data);
+      } catch (e) { showNotification('error', 'Could not load global transcription settings.'); }
     };
-
-    fetchServices();
-
-    // Cleanup SSE connections on unmount
-    return () => {
-      Object.values(sseConnections).forEach(eventSource => {
-        if (eventSource && typeof eventSource.close === 'function') {
-          eventSource.close();
-        }
-      });
-    };
-  }, []);
-
-  const fetchServiceStatus = async (containerName) => {
-    try {
-      // Use container_name for the API call
-      const response = await containerService.getContainerStatus(containerName);
-      const statusData = response.data;
-
-      setServers(prevServers =>
-        prevServers.map(server =>
-          server.container_name === containerName
-            ? { ...server, ...statusData }
-            : server
-        )
-      );
-    } catch (error) {
-      console.error(`Error fetching status for ${containerName}:`, error);
-      setServers(prevServers =>
-        prevServers.map(server =>
-          server.container_name === containerName
-            ? { ...server, status: 'error' }
-            : server
-        )
-      );
-    } finally {
-      if (servers.length > 0) {
-        setLoading(false);
-      }
+    fetchGlobalSettings();
+    if (sttServices.length > 0 && !selectedService) {
+      setSelectedService(sttServices[0]);
     }
-  };
+  }, [sttServices, selectedService, showNotification]);
 
-  const setupStatusStream = (containerName) => {
-    try {
-      const eventSource = containerService.getStatusStream(containerName);
-
-      eventSource.onmessage = (event) => {
+  useEffect(() => {
+    if (selectedService) {
+      const fetchAllSettings = async () => {
+        setIsLoadingStatus(true);
+        setModelSettings(null);
+        setModelStatus(null);
         try {
-          const data = JSON.parse(event.data);
-          setServers(prevServers =>
-            prevServers.map(server =>
-              server.container_name === containerName
-                ? { ...server, ...data }
-                : server
-            )
-          );
-        } catch (parseError) {
-          console.error('Error parsing SSE ', parseError);
-        }
+          const [modelRes, statusRes] = await Promise.all([
+            containerService.getModelSettings(selectedService.machine_name),
+            containerService.getSTTServiceStatus(selectedService.machine_name)
+          ]);
+          setModelSettings(modelRes.data);
+          setModelStatus(statusRes.data.service_status);
+        } catch (e) { showNotification('error', `Could not load settings for ${selectedService.display_name}.`); }
+        finally { setIsLoadingStatus(false); }
       };
+      fetchAllSettings();
+    }
+  }, [selectedService, showNotification]);
 
-      eventSource.onerror = (error) => {
-        console.error(`SSE error for ${containerName}:`, error);
-        setStreamError(true);
-      };
+  const handleSaveModelSettings = async () => {
+    if (!selectedService || !modelSettings) return;
+    setIsSaving(true);
+    try {
+      await containerService.updateModelSettings(selectedService.machine_name, modelSettings);
+      showNotification('success', 'Model settings saved successfully.');
+    } catch (e) { showNotification('error', 'Failed to save model settings.'); } finally { setIsSaving(false); }
+  };
 
-      // Store the event source reference
-      setSseConnections(prev => ({
-        ...prev,
-        [containerName]: eventSource
+  const handleSaveTranscriptionSettings = async () => {
+    if (!transcriptionSettings) return;
+    setIsSaving(true);
+    try {
+      await containerService.updateTranscriptionSettings(transcriptionSettings);
+      showNotification('success', 'Global transcription settings saved.');
+    } catch (e) { showNotification('error', 'Failed to save global settings.'); } finally { setIsSaving(false); }
+  };
+
+  const handleToggleModel = async (load) => {
+    if (!selectedService) return;
+    const action = load ? 'load' : 'unload';
+    setIsLoadingStatus(true);
+    try {
+      await containerService.controlSTTModel(selectedService.machine_name, action);
+      const res = await containerService.getSTTServiceStatus(selectedService.machine_name);
+      setModelStatus(res.data.service_status);
+      showNotification('success', `Model ${action} command sent.`);
+    } catch (e) {
+      showNotification('error', `Failed to ${action} model.`);
+    } finally {
+      setIsLoadingStatus(false);
+    }
+  };
+
+  if (sttServices.length === 0) { return (<Paper sx={{ p: 4, textAlign: 'center' }}><Typography color="text.secondary">No STT services are configured in the system.</Typography></Paper>); }
+
+  return (
+    <Box>
+      <FormControl fullWidth component={Paper} sx={{ p: 2, mb: 3 }}>
+        <InputLabel>Select Service to Configure</InputLabel>
+        <Select value={selectedService?.machine_name || ''} label="Select Service to Configure" onChange={(e) => setSelectedService(sttServices.find(s => s.machine_name === e.target.value))}>
+          {sttServices.map(s => <MenuItem key={s.machine_name} value={s.machine_name}>{s.display_name}</MenuItem>)}
+        </Select>
+      </FormControl>
+
+      {selectedService && <ModelSettingsCard settings={modelSettings} setSettings={setModelSettings} onSave={handleSaveModelSettings} onToggleModel={handleToggleModel} modelStatus={modelStatus} isLoading={isSaving || isLoadingStatus} />}
+      <TranscriptionSettingsCard settings={transcriptionSettings} setSettings={setTranscriptionSettings} onSave={handleSaveTranscriptionSettings} isLoading={isSaving} />
+    </Box>
+  );
+};
+
+const SettingsManagement = () => {
+  const [services, setServices] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState(0);
+  const [notification, setNotification] = useState({ show: false, msg: '', severity: 'info' });
+
+  const showNotification = useCallback((severity, msg) => { setNotification({ show: true, msg, severity }); }, []);
+
+  const fetchAllServices = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await containerService.getExternalServices();
+      const servicesData = await Promise.all(response.data.map(async s => {
+        try { const statusRes = await containerService.getContainerStatus(s.container_name); return { ...s, ...statusRes.data }; } catch (e) { return { ...s, status: 'not_found' }; }
       }));
-    } catch (error) {
-      console.error(`Error setting up SSE for ${containerName}:`, error);
-      setStreamError(true);
-    }
-  };
+      setServices(servicesData);
+    } catch (e) { showNotification('error', 'Failed to fetch service list.'); }
+    finally { setIsLoading(false); }
+  }, [showNotification]);
 
-  const handleToggle = async (containerName, checked) => {
+  useEffect(() => { fetchAllServices(); }, [fetchAllServices]);
+
+  const handleToggle = async (containerName, start) => {
+    const action = start ? 'start' : 'stop';
+    const originalServices = JSON.parse(JSON.stringify(services));
     try {
-      const action = checked ? 'start' : 'stop';
+      setServices(prev => prev.map(s => s.container_name === containerName ? { ...s, status: 'loading' } : s));
       await containerService.controlContainer(containerName, action);
-
-      // Optimistically update the UI
-      setServers(prevServers =>
-        prevServers.map(server =>
-          server.container_name === containerName
-            ? { ...server, status: checked ? 'running' : 'stopped' }
-            : server
-        )
-      );
-    } catch (error) {
-      console.error(`Error toggling ${containerName}:`, error);
-      // Revert the UI change on error
-      setServers(prevServers =>
-        prevServers.map(server =>
-          server.container_name === containerName
-            ? { ...server, status: checked ? 'stopped' : 'running' }
-            : server
-        )
-      );
+      showNotification('success', `Command to ${action} '${containerName}' sent.`);
+      setTimeout(fetchAllServices, 2000);
+    } catch (e) {
+      showNotification('error', `Failed to ${action} service '${containerName}'.`);
+      setServices(originalServices);
     }
   };
 
-  const handleRefresh = async () => {
-    setLoading(true);
-    setStreamError(false);
-    try {
-      const response = await containerService.getExternalServices('stt');
-      const services = response.data;
-
-      // Update servers list
-      setServers(prevServers => {
-        const updatedServers = services.map(service => {
-          const existingServer = prevServers.find(s => s.container_name === service.container_name);
-          return existingServer ? { ...existingServer, ...service } : { ...service, status: 'unknown' };
-        });
-        return updatedServers;
-      });
-
-      // Refresh status for each service
-      services.forEach(service => fetchServiceStatus(service.container_name));
-    } catch (error) {
-      console.error('Error refreshing services:', error);
-      setLoading(false);
-    }
-  };
-
-  const handleTabChange = (event, newValue) => {
-    setActiveTab(newValue);
-  };
-
-  const handleSttServiceChange = (event) => {
-    setSelectedSttService(event.target.value);
-  };
-
-  if (loading && servers.length === 0) {
-    return (
-      <Box sx={{ textAlign: 'center', p: 6 }}>
-        <LinearProgress />
-        <Typography variant="body2" sx={{ mt: 2 }}>
-          Loading server status...
-        </Typography>
-      </Box>
-    );
-  }
-
-  // Group servers by service type
-  const sttServices = servers.filter(server => server.service_type === 'stt');
-  const otherServices = servers.filter(server => server.service_type !== 'stt');
-
-  // Get the currently selected STT service
-  const currentSttService = sttServices.find(service => service.container_name === selectedSttService);
+  const sttServices = services.filter(s => s.service_type === 'stt');
 
   return (
     <Box sx={{ p: 3, maxWidth: 1200, margin: '0 auto' }}>
+      {notification.show && <Alert severity={notification.severity} onClose={() => setNotification(p => ({ ...p, show: false }))} sx={{ mb: 2 }}>{notification.msg}</Alert>}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" component="h1">
-          Settings Management
-        </Typography>
-        <Button
-          variant="outlined"
-          startIcon={<RefreshIcon />}
-          onClick={handleRefresh}
-          sx={{ px: 3 }}
-        >
-          Refresh
-        </Button>
+        <Typography variant="h4" component="h1">Settings Management</Typography>
+        <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchAllServices} disabled={isLoading}>Refresh</Button>
       </Box>
-
-      <Typography variant="body1" color="textSecondary" paragraph>
-        Monitor and control your service containers and system configurations.
+      <Typography variant="body1" color="text.secondary" paragraph>
+        Monitor service containers and configure system parameters.
       </Typography>
-
-      {streamError && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 3 }}
-          action={
-            <Button color="inherit" size="small" onClick={handleRefresh}>
-              RETRY
-            </Button>
-          }
-        >
-          Real-time updates disconnected. Data may be stale.
-        </Alert>
-      )}
-
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={activeTab} onChange={handleTabChange} indicatorColor="primary">
+      <Paper variant="outlined">
+        <Tabs value={activeTab} onChange={(e, val) => setActiveTab(val)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
           <Tab label="Service Management" icon={<StorageIcon />} iconPosition="start" />
           <Tab label="STT Configuration" icon={<MicIcon />} iconPosition="start" />
         </Tabs>
-      </Box>
-
-      <TabPanel value={activeTab} index={0}>
-        <Box>
-          {servers.map(server => (
-            <ServerCard
-              key={server.container_name}
-              server={server}
-              onToggle={handleToggle}
-              loading={loading}
-            />
-          ))}
-        </Box>
-      </TabPanel>
-
-      <TabPanel value={activeTab} index={1}>
-        <Box>
-          {sttServices.length > 0 ? (
-            <>
-              <Card variant="outlined" sx={{ mb: 3, boxShadow: 2, borderRadius: 2 }}>
-                <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <Typography variant="h6" sx={{ mr: 2 }}>
-                      Select STT Service:
-                    </Typography>
-                    <FormControl sx={{ minWidth: 200 }}>
-                      <Select
-                        value={selectedSttService}
-                        onChange={handleSttServiceChange}
-                        displayEmpty
-                      >
-                        {sttServices.map(service => (
-                          <MenuItem key={service.container_name} value={service.container_name}>
-                            {service.display_name || service.machine_name}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                  </Box>
-                </CardContent>
-              </Card>
-
-              {currentSttService && (
-                <Box>
-                  {/* Service-specific configuration based on service type */}
-                  {currentSttService.machine_name.includes('whisper') && (
-                    <WhisperModelSettings service={currentSttService} />
-                  )}
-                  {currentSttService.machine_name.includes('parakeet') && (
-                    <ParakeetModelSettings service={currentSttService} />
-                  )}
-                  {currentSttService.machine_name.includes('voxtral') && (
-                    <VoxtralModelSettings service={currentSttService} />
-                  )}
-
-                  {/* Advanced settings for all STT services */}
-                  <SttAdvancedSettings service={currentSttService} />
-                </Box>
-              )}
-            </>
-          ) : (
-            <Box sx={{ textAlign: 'center', py: 6 }}>
-              <Typography variant="h6" color="textSecondary">
-                No STT services configured
-              </Typography>
-              <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-                Add STT services to manage their configurations
-              </Typography>
-            </Box>
-          )}
-        </Box>
-      </TabPanel>
+        <TabPanel value={activeTab} index={0}><ServiceManagementTab services={services} onToggle={handleToggle} isLoading={isLoading} /></TabPanel>
+        <TabPanel value={activeTab} index={1}><SttConfigurationTab sttServices={sttServices} showNotification={showNotification} /></TabPanel>
+      </Paper>
     </Box>
   );
 };
